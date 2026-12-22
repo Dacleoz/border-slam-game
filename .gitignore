@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.mp3
+.env*
+*.local
+coverage/
+.qa/
