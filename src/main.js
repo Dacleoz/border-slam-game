@@ -1,22 +1,33 @@
-import { start, action, double, micLive, callDuration } from './pit.js'
-import { play as roundStep, bonusAt, wallGo } from './challenges.js'
-import { rank, record } from './results.js'
+import { start, action, micLive, stageFree, SIDE } from './pit.js'
+import { play as roundStep } from './challenges.js'
+import { gig, INTRO } from './director.js'
+import { pulse } from './beat.js'
+import { level, levels } from './hype.js'
+import { cold, zoneOf, litCount, LIT } from './zones.js'
+import { under, HELP } from './surprises.js'
+import { rank, record, advice, precision } from './results.js'
+import { songs } from './songs.js'
+import { feel } from './effects.js'
 
 const $ = s => document.querySelector(s)
 const game = $('#game'), menu = $('#menu'), stick = $('#stick'), button = $('#action')
+const track = songs[0]
 const song = new Audio()
 const live = import.meta.env.DEV
+$('#title').textContent = $('#clock span').textContent = track.title
+$('#artist').textContent = track.artist
 if (live) {
   song.preload = 'metadata'
-  song.src = '/prova/brano.mp3'
+  song.src = track.src
 } else {
   $('.track').textContent = 'Anteprima senza audio'
   $('#clock span').textContent = 'Anteprima'
   $('#sound').hidden = true
 }
 
-let scene, pit, playing = false, demoTime = 0, pending = 0
-let pointer, x = 0, y = 0, act = false
+let scene, pit, show, playing = false, clock = 0, pending = 0
+let pointer, x = 0, y = 0, act = false, held = false
+let moved = false, seen
 const keys = new Set()
 function release() {
   x = y = 0
@@ -26,8 +37,9 @@ function release() {
 function steer(e) {
   if (pointer !== e.pointerId) return
   const box = stick.getBoundingClientRect(), r = box.width/2
-  x = (e.clientX - box.left - r) / (r*.68)
-  y = (e.clientY - box.top - r) / (r*.68)
+  // Il pollice fa quasi tutto il raggio: su un joystick piccolo il gesto resta preciso.
+  x = (e.clientX - box.left - r) / (r*.95)
+  y = (e.clientY - box.top - r) / (r*.95)
   const length = Math.max(1, Math.hypot(x,y))
   x /= length
   y /= length
@@ -41,7 +53,13 @@ stick.onpointerdown = e => {
 }
 stick.onpointermove = steer
 stick.onlostpointercapture = e => { if (pointer === e.pointerId) release() }
-button.onpointerdown = () => { act = true }
+// Il pulsante distingue pressione e rilascio: serve al Wall of death.
+button.onpointerdown = e => {
+  button.setPointerCapture(e.pointerId)
+  act = held = true
+}
+button.onpointerup = button.onpointercancel = button.onlostpointercapture = () => { held = false }
+button.oncontextmenu = e => e.preventDefault()
 button.onclick = e => { if (e.detail === 0) act = true }
 
 function direction() {
@@ -52,70 +70,201 @@ function direction() {
   return {x:dx/norm, y:dy/norm, walking: dx || dy}
 }
 
+// Le cuffie Bluetooth fanno sentire la musica in ritardo: la correzione resta sul telefono.
+const syncKey = 'border-slam:sync'
+let sync = 0
+try { sync = Number(localStorage.getItem(syncKey)) || 0 } catch { /* memoria bloccata */ }
+function tune(change) {
+  sync = Math.max(-100, Math.min(400, sync + change))
+  $('#sync output').textContent = (sync > 0 ? '+' : '') + sync + ' ms'
+  try { localStorage.setItem(syncKey, String(sync)) } catch { /* vale solo per questa partita */ }
+}
+tune(0)
+cold().forEach(() => $('#zones').append(document.createElement('i')))
+$('#earlier').onclick = () => tune(-20)
+$('#later').onclick = () => tune(20)
+
+// L'orologio del lettore avanza a scatti: lo si segue in modo fluido.
+function now(dt) {
+  clock += dt
+  if (live) {
+    const gap = song.currentTime - clock
+    clock += Math.abs(gap) > .1 ? gap : gap*.1
+  }
+  return Math.max(0, clock - sync/1000)
+}
+
 function message(id, text) {
   const node = $(id)
   if (node.textContent !== text) node.textContent = text
 }
 
+function shout(title, detail = '', tone = '') {
+  const node = $('#shout')
+  node.className = tone
+  node.children[0].textContent = title
+  node.children[1].textContent = detail
+  node.getAnimations().forEach(a => a.cancel())
+  node.animate([
+    { opacity: 0, scale: 1.7 }, { opacity: 1, scale: .95, offset: .1 }, { opacity: 1, scale: 1, offset: .15 },
+    { opacity: 1, scale: 1, offset: .8 }, { opacity: 0, scale: 1.05 }
+  ], { duration: detail ? 1500 : 900, easing: 'ease-out' })
+}
+
+// Pericoli in rosso. Surfer e fan da aiutare hanno già il loro suggerimento.
 function warning(risk) {
-  if (!risk) return ''
-  if (risk.kind === 'security') return 'Security! ' + Math.ceil(risk.wait) + 's'
-  if (risk.kind === 'beer') return 'Evita la birra!'
-  return risk.dir > 0 ? 'Mosher →' : '← Mosher'
-}
-
-function callText(event, time) {
-  if (!event) return ''
-  if (event.done) return '✓ ' + event.title + '  +' + bonusAt(event.at)
-  const secs = Math.ceil(event.at + callDuration - time)
-  const progress = event.goal > 1 ? ' ' + Math.floor(event.value) + '/' + event.goal : ''
-  return event.title + '  ·  ' + event.task + progress + (event.unit ?? '') + '  ·  ' + secs + 's'
-}
-
-function comboText({combo, mode}, time, label) {
-  if (!combo) return ''
-  const next = { pit: 'Sali', stage: label }[mode] || 'Surf ' + combo.rides + '/3'
-  return 'Combo ' + Math.ceil(combo.until - time) + 's\n' + next
-}
-
-function tip(time, label) {
-  const { event } = pit
-  if (event?.task === 'Carica al centro' && !event.done)
-    return time < event.at + wallGo ? 'Aspetta ai lati…' : 'VIA! Carica al centro!'
-  if (pit.mode === 'surf' || pit.mode === 'dive') return 'Segui le mani verdi!'
-  if (pit.mode === 'stage' && micLive(pit, time) && label !== 'Mic Grab') return 'Microfono →'
+  if (risk?.kind === 'security') return 'Security! ' + Math.ceil(risk.wait) + 's'
+  if (risk?.kind === 'beer') return 'Evita la birra!'
+  if (risk?.kind === 'mosher') return risk.dir > 0 ? 'Mosher → Schiva o respingi' : '← Mosher! Schiva o respingi'
   return ''
 }
 
-function hud(time, duration) {
-  const label = action(pit, time)
-  if (button.textContent !== label) {
-    button.textContent = label
-    button.hidden = !label
+// A che punto sei. Accanto a un suggerimento restano solo i numeri: tutto sta su una riga.
+function callText(p, time, short) {
+  const { event } = p
+  if (!event && p.gate) return short ? '' : 'Palco aperto!'
+  if (!event) return (short ? '' : 'Accendi la sala ') + litCount(p.zones) + '/6'
+  if (event.done || event.lost) return (event.done ? '✓' : '✗') + (short ? '' : ' ' + event.title)
+  const secs = Math.max(0, Math.ceil((event.go ?? event.to) - time)) + 's'
+  if (event.id === 'wall') return (short ? '' : 'VIA fra ') + secs
+  const progress = event.goal > 1 ? Math.floor(event.value) + (event.unit === '%' ? '%' : '/' + event.goal + (event.unit ?? '')) : ''
+  return [short ? '' : event.task, progress && progress + ' ·', secs].filter(Boolean).join(' ')
+}
+
+function wallTip(p) {
+  if (p.hold !== undefined) return 'Rilascia sul VIA!'
+  return Math.abs(p.x - .5) > SIDE ? 'Tieni premuto Carica' : 'Corri a un lato!'
+}
+
+// Dai bordi laterali non si sale: serve prima spostarsi verso il centro.
+function stageTip(p) {
+  if (p.y >= .08) return '↑ Corri al palco!'
+  return p.x < .5 ? 'Vai al centro →' : '← Vai al centro'
+}
+
+function lesson(p) {
+  if (!moved) return 'Trascina il joystick per muoverti'
+  const hits = p.stats.perfect + p.stats.good
+  return hits < 3 ? 'Poga quando l’anello si chiude' : 'Accendi la sala e apri il palco'
+}
+
+// Verde e rosso non bastano: ogni imprevisto dice cosa fare.
+function surpriseTip(p) {
+  const { surprise } = p
+  if (surprise?.kind === 'surfer') return under(p, 'surfer') ? 'Tocca quando l’anello si chiude!' : 'Surfer! Corri sotto l’ombra'
+  if (surprise?.kind === 'fallen') return under(p, 'fallen') ? 'Rialzalo a tempo ' + surprise.help + '/' + HELP : 'Fan a terra: aiutalo! ' + Math.ceil(p.risk?.wait ?? 0) + 's'
+  return ''
+}
+
+const spins = { 1: 'Ruota l’analogico ↻', [-1]: 'Al contrario ↺' }
+function rowingTip({ ring }) {
+  if (ring.down) return 'Ti ripescano!'
+  return { sit: 'Tutti seduti!', row: 'Giù e su a tempo', wave: 'Onda! Segui la freccia', sprint: 'Più veloce: su e giù!', bump: 'In piedi sul battito!' }[ring.phase]
+}
+
+function circleTip({ ring }) {
+  if (ring.down) return 'Il gruppo ti rialza!'
+  if (ring.phase === 'shove') return 'Spingi verso la freccia!'
+  if (ring.phase === 'bump') return 'Spallata sul battito!'
+  return ring.phase === 'sprint' && ring.way > 0 ? 'Più veloce ↻' : spins[ring.way]
+}
+
+// Il gesto da fare compare anche attorno al joystick.
+function stickCue({ ring, event }) {
+  if (!ring || ring.down) return ''
+  if (event.id === 'rowing') return ['sit', 'bump'].includes(ring.phase) ? '' : ring.phase === 'wave'
+    ? ['up', 'right', 'down', 'left'][event.moves[ring.next - 4]] ?? 'row' : 'row'
+  if (ring.phase === 'shove') return ['up', 'right', 'down', 'left'][event.moves[ring.next]] ?? ''
+  return ring.phase === 'bump' ? '' : ring.way > 0 ? 'cw' : 'ccw'
+}
+
+function tip(p, time, label) {
+  if (p.mode === 'circle') return circleTip(p)
+  if (p.mode === 'rowing') return rowingTip(p)
+  const event = p.event && !p.event.done && !p.event.lost ? p.event.id : ''
+  if (time < INTRO && p.mode === 'pit' && !p.gate) return lesson(p)
+  if (event === 'wall' && p.mode === 'pit') return wallTip(p)
+  if (event === 'lighters' && p.event.lit) return 'Resta fermo…'
+  if (p.mode === 'surf' || p.mode === 'dive') return 'Segui le mani verdi!'
+  if (p.mode === 'stage' && micLive(p) && label !== 'Mic Grab') return 'Microfono →'
+  if (p.mode !== 'pit') return ''
+  const climb = stageFree(p) && ['', 'Spallata'].includes(label) && (!event || ['chorus','dive','surf'].includes(event))
+  return surpriseTip(p) || (climb ? stageTip(p) : '')
+}
+
+// Conto alla rovescia del muro, un numero per battito.
+function countdown(event, time, period) {
+  if (event?.id !== 'wall' || event.done || event.lost) return
+  const left = (event.go - time) / period
+  if (left <= 3 && left > -.5) return left > 0 ? String(Math.ceil(left)) : 'VIA!'
+}
+
+function news(p, time, period) {
+  const { event, outcome } = p, mood = level(p.hype), count = countdown(event, time, period)
+  if (event && event.from !== seen.event) {
+    seen.event = event.from
+    shout(event.title, event.task)
   }
-  message('#tip', tip(time, label))
-  if ($('#bonus').hidden === double(time)) $('#bonus').hidden = !double(time)
-  message('#warning', warning(pit.risk))
-  message('#call', callText(pit.event, time))
-  message('#combo', comboText(pit, time, label))
-  const countdown = Math.max(0, Math.ceil(duration-time))
-  const display = Math.floor(countdown/60)+':'+String(countdown%60).padStart(2,'0')
-  if ($('time').textContent !== display) $('time').textContent = display
-  if ($('#score').textContent !== String(pit.score)) $('#score').textContent = pit.score
-  $('#elapsed').style.transform = 'scaleX(' + time/duration + ')'
+  if (outcome && outcome.time !== seen.outcome) {
+    seen.outcome = outcome.time
+    if (outcome.won) shout(['wall', 'circle', 'rowing'].includes(outcome.id) ? outcome.id === 'rowing' ? 'Terra!' : 'SLAM!' : 'Grande!', '+' + p.prize + ' · la Carica sale', 'won')
+    else shout('Mancato!', 'La Carica scende', 'lost')
+  } else if (mood > seen.mood && time - (seen.moods[mood] ?? -99) > 15) {
+    // Intorno a una soglia la Carica oscilla: l'annuncio non va ripetuto di continuo.
+    seen.moods[mood] = time
+    shout(levels[mood] + '!', 'Punti ×' + (mood + 1), 'won')
+  }
+  seen.mood = mood
+  // Le prime due volte si spiega a cosa serve la sala accesa.
+  if (p.gate && !seen.gate && !event && (seen.gates = (seen.gates ?? 0) + 1) < 3) shout('Palco aperto!', 'Sali, tuffati e vola', 'won')
+  seen.gate = p.gate
+  if (p.ring && seen.way && p.ring.way !== seen.way) shout('Cambio!', 'Gira al contrario')
+  seen.way = p.ring?.way
+  if (count && count !== seen.count) shout(count, '', count === 'VIA!' ? 'won' : '')
+  seen.count = count
+}
+
+function hud(time, duration, period) {
+  const label = action(pit), mood = level(pit.hype)
+  const text = pit.hold === undefined ? label : 'Tieni…'
+  if (button.textContent !== text) button.textContent = text
+  if (button.hidden === !!label) button.hidden = !label
+  const danger = warning(pit.risk), hint = danger || tip(pit, time, label)
+  message('#tip', hint)
+  $('#tip').className = danger ? 'danger' : ''
+  message('#call', callText(pit, time, !!hint))
+  const cue = stickCue(pit)
+  if ((stick.dataset.cue ?? '') !== cue) stick.dataset.cue = cue
+  const here = zoneOf(pit.x, pit.y)
+  pit.zones.forEach((heat, i) => {
+    const node = $('#zones').children[i]
+    node.className = (heat >= LIT ? 'lit' : '') + (i === here ? ' here' : '')
+    node.style.setProperty('--heat', heat.toFixed(2))
+  })
+  message('#mood', levels[mood])
+  message('#times', '×' + (mood + 1))
+  $('#hype').dataset.level = mood
+  $('#hype').ariaValueNow = Math.round(pit.hype)
+  $('#hype .fill').style.transform = 'scaleX(' + pit.hype/100 + ')'
+  const rest = Math.max(0, Math.ceil(duration-time))
+  message('time', Math.floor(rest/60)+':'+String(rest%60).padStart(2,'0'))
+  message('#score', String(pit.score))
+  $('#elapsed').style.transform = 'scaleX(' + Math.min(1, time/duration) + ')'
+  news(pit, time, period)
 }
 
 function tick(dt, aspect) {
-  if (!playing) return { p: pit, time: live ? song.currentTime : demoTime }
-  if (!live) demoTime += dt
-  const time = live ? song.currentTime : demoTime
-  const duration = live ? song.duration : 207
+  const time = playing ? now(dt) : Math.max(0, clock - sync/1000)
+  const beat = pulse(show.beats, time), over = time >= show.end
+  if (!playing) return { p: pit, time, beat, over, idle: true }
+  const duration = live ? song.duration : track.duration
   const dir = direction()
-  pit = roundStep(pit, {time, dt, aspect, ...dir, act})
+  if (dir.walking) moved = true
+  pit = roundStep(pit, {time, dt, aspect, ...dir, act, held: held || keys.has('Space')}, show)
   act = false
-  hud(time, duration)
+  hud(time, duration, beat.period)
   if (!live && time>=duration) finish()
-  return { p: pit, time, walking: dir.walking }
+  return { p: pit, time, beat, over, show, walking: dir.walking }
 }
 
 function stop() {
@@ -124,18 +273,18 @@ function stop() {
   song.pause()
   scene?.scene.pause()
   release()
-  act = false
+  act = held = false
   keys.clear()
 }
 
-function show(id) {
+function open(id) {
   $('dialog[open]')?.close()
   if (id) $(id).showModal()
 }
 
 function home() {
   stop()
-  show()
+  open()
   game.hidden = $('#pause').hidden = true
   menu.hidden = false
   $('#fullscreen').hidden = !document.fullscreenEnabled
@@ -144,41 +293,53 @@ function home() {
 function pause() {
   if (!playing) return
   stop()
-  show('#break')
+  open('#break')
 }
 
 function finish() {
   if (!playing) return
   stop()
-  $('time').textContent = '0:00'
+  message('time', '0:00')
   $('#elapsed').style.transform = 'scaleX(1)'
-  $('output').textContent = pit.score
-  const {name, missing} = rank(pit.score)
-  const result = record(pit.score)
+  const { stats, hype, score } = pit
+  const { name, missing } = rank(score, show.end)
+  const result = record(score, track.id)
+  message('#end h2', level(hype) === 2 ? 'Locale in fiamme!' : 'Fine concerto')
+  message('#final', String(score))
   message('#rank', name)
+  message('#won', stats.won.length + '/' + show.plan.length)
+  message('#precision', precision(stats) + '%')
+  message('#streak', String(stats.best))
+  message('#advice', advice(stats, hype))
   message('#next', missing ? 'Al prossimo grado mancano ' + missing + ' punti' : 'Grado massimo raggiunto!')
   message('#best', result ? (result.improved ? 'Nuovo record personale!' : 'Record personale · ' + result.best) : '')
-  show('#end')
+  open('#end')
 }
 
 function prepare(resume) {
   if (!resume) {
+    const seed = live && new URLSearchParams(location.search).get('seed')
     pit = start()
-    demoTime = 0
+    show = gig(track, seed ? Number(seed) : Math.random() * 2**32)
+    clock = 0
+    moved = false
+    seen = { mood: 0, moods: [] }
     if (live) song.currentTime = 0
   }
-  show('#loading')
+  open('#loading')
   $('#retry').hidden = true
-  $('#loading h2').textContent = 'Si va in scena…'
-  $('#status').textContent = 'Caricamento del concerto'
+  message('#loading h2', 'Si va in scena…')
+  message('#status', 'Caricamento del concerto')
   menu.hidden = $('#fullscreen').hidden = true
   game.hidden = $('#pause').hidden = false
 }
 
+const sideways = matchMedia('(orientation: landscape) and (max-height: 520px)')
 const engine = import('./show.js')
 let loading
 async function play(resume = false) {
   const request = ++pending
+  feel.unlock()
   prepare(resume)
   try {
     loading ??= engine.then(m => m.concert($('#venue'), tick))
@@ -186,21 +347,22 @@ async function play(resume = false) {
     if (pending !== request) return
     scene = stage
     scene.scene.resume()
-    show()
+    open()
     playing = true
-    if (document.hidden) pause()
-  } catch {
+    if (document.hidden || sideways.matches) pause()
+  } catch (error) {
     if (pending !== request) return
+    console.error(error)
     stop()
-    $('#loading h2').textContent = 'Concerto interrotto'
-    $('#status').textContent = song.error ? 'Verifica che il PC abbia l’MP3 di Atlas Forgotten.' : 'Controlla la connessione e riprova.'
+    message('#loading h2', 'Concerto interrotto')
+    message('#status', song.error ? 'Verifica che il PC abbia l’MP3 di ' + track.title + '.' : 'Controlla la connessione e riprova.')
     $('#retry').hidden = false
   }
 }
 
 song.onended = finish
 $('#sound').onclick = () => {
-  song.muted = !song.muted
+  song.muted = feel.silent = !song.muted
   $('#sound').classList.toggle('muted',song.muted)
   $('#sound').ariaLabel = song.muted ? 'Attiva audio' : 'Disattiva audio'
 }
@@ -212,8 +374,8 @@ document.onfullscreenchange = () => {
   $('#fullscreen').ariaLabel = document.fullscreenElement ? 'Esci da schermo intero' : 'Schermo intero'
 }
 $('#fullscreen').hidden = !document.fullscreenEnabled
-$('#help').onclick = () => show('#guide')
-$('.close').onclick = () => show()
+$('#help').onclick = () => open('#guide')
+$('.close').onclick = () => open()
 $('#pause').onclick = pause
 $('#resume').onclick = () => play(true)
 $('#start').onclick = $('#again').onclick = () => play()
@@ -223,7 +385,9 @@ for (const modal of document.querySelectorAll('dialog:not(#guide)')) {
   modal.oncancel = e => { e.preventDefault(); modal.id === 'break' ? play(true) : home() }
 }
 document.onvisibilitychange = () => { if (document.hidden) pause() }
+sideways.onchange = () => { if (sideways.matches) pause() }
 window.addEventListener('blur', pause)
+// La tastiera serve solo per le prove su PC.
 window.onkeydown = e => {
   if (!playing) return
   if (e.code==='Escape' || e.code==='KeyP') { e.preventDefault(); pause(); return }
