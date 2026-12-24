@@ -1,12 +1,13 @@
 import { step, open, aloft } from './pit.js'
 import { judge, nextBeat, GOOD } from './beat.js'
+import { circle } from './circle.js'
 import { kinds, INTRO } from './director.js'
 import { surpriseAfter } from './surprises.js'
 import { cold, light, allLit } from './zones.js'
 import { level, worth, fuelFor, hypeAfter, deeds, EVENT } from './hype.js'
 
 // Eventi di gruppo: si entra da soli e si gioca con l'analogico.
-const shared = {}
+const shared = { circle }
 
 function progress(event, next, { time, dt = 0, x, y }) {
   const { value } = event, pit = next.mode === 'pit', name = next.move?.name

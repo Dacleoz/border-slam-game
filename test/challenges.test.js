@@ -71,6 +71,14 @@ test('Tutti nel pit conta solo i pogo a tempo', () => {
   assert.ok(press(p, 26, s).event.done)
 })
 
+test('Circle pit ferma i pericoli e lascia accesi i settori', () => {
+  const s = show(slot('circle', 21, { to: 37.9, moves: [1, 3] }))
+  const p = frames({ ...start(), zones: Array(6).fill(.4) }, 21, 30, s)
+  assert.equal(p.mode, 'circle')
+  assert.equal(p.risk, undefined)
+  assert.deepEqual(p.zones, Array(6).fill(.4))
+})
+
 test('Il solo pogo non apre il ×3, un evento riuscito sì', () => {
   const hot = { ...start(), hype: 69.5 }
   assert.ok(press(hot, 20).hype < 70)
@@ -183,6 +191,16 @@ test('Chi perde le mani non ha il premio e deve riaccendere la sala', () => {
 
 // Un frame alla volta: sale a from, si tuffa e arriva in fondo dopo circa 5,6 secondi.
 const during = (from, s) => ride(full(), from, s)
+test('Un evento aspetta che il giro sulle mani sia finito, poi dura quanto previsto', () => {
+  const s = show(slot('circle', 20, { to: 36.9, moves: [1, 3] }))
+  const stage = tick(climb(full(), 19, s), 20.2, {}, s)
+  assert.deepEqual([stage.mode, stage.event], ['stage', undefined])
+  const p = during(18.5, s)
+  assert.deepEqual([p.deeds.map(d => d.name), p.event.id, p.event.from, p.stats.lost], [['ride'], 'circle', 24, []])
+  assert.ok(Math.abs(p.event.to - 40.9) < 1e-9)
+  assert.equal(tick(p, 25, {}, s).mode, 'circle')
+})
+
 test('Anche Stage dive e Wall of death aspettano, con il via sul battito', () => {
   const dive = during(18.5, show(slot('dive', 20)))
   assert.deepEqual([dive.event.id, dive.event.done], ['dive', false])
