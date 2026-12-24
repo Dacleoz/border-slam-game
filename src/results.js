@@ -1,13 +1,43 @@
-const levels = [[0, 'Nuova leva'], [2500, 'Mosher'], [5500, 'Veterano del pit'], [9000, 'Leggenda del pit']]
+import { STEPS } from './hype.js'
 
-export function rank(score) {
-  const i = levels.findLastIndex(([min]) => score >= min)
-  return { name: levels[i][1], missing: (levels[i + 1]?.[0] ?? score) - score }
+// Soglie in punti per secondo di musica, così valgono per brani di qualsiasi durata.
+const levels = [[0, 'Nuova leva'], [35, 'Mosher'], [96, 'Veterano del pit'], [118, 'Leggenda del pit']]
+
+export function rank(score, seconds) {
+  const scale = levels.map(([rate, name]) => [Math.round(rate * seconds / 100) * 100, name])
+  const i = scale.findLastIndex(([min]) => score >= min)
+  return { name: scale[i][1], missing: (scale[i + 1]?.[0] ?? score) - score }
 }
 
-const key = 'border-slam:atlas-forgotten:best'
+export const precision = ({ perfect, good, miss }) => {
+  const taps = perfect + good + miss
+  return taps ? Math.round(100 * (perfect + good) / taps) : 0
+}
 
-export function record(score, storage) {
+const tips = {
+  circle: 'Nel Circle pit ruota l’analogico con costanza, poi spingi verso la freccia sul battito.',
+  rowing: 'Nella Remata un movimento per battito: giù, su, giù, su. Poi accelera.',
+  pogo: 'In Tutti nel pit conta il tempo, non la velocità.',
+  lighters: 'Agli Accendini premi Accendi, poi lascia il joystick.',
+  wall: 'Al Wall of death tieni premuto e rilascia proprio sul VIA.',
+  chorus: 'Al Coro sali dal centro, poi vai a destra dal cantante.',
+  dive: 'Allo Stage dive il palco è già aperto: corri subito a salire.',
+  surf: 'Nel crowd surfing segui le mani verdi.',
+  finale: 'Nell’Ultimo giro servono 12 pogo a tempo: concentrati sull’anello.'
+}
+
+// Un solo consiglio, il più utile per la prossima partita.
+export function advice(stats, hype) {
+  if (precision(stats) < 50) return 'Poga quando l’anello si chiude: ogni errore spegne un settore.'
+  if (stats.lost.length) return tips[stats.lost.at(-1)]
+  if (stats.ignored > 1) return 'Corri dai fan a terra: rialzarli ti dà una crew che ti copre.'
+  if (hype < STEPS[1]) return 'Accendi i sei settori, sali e resta sulle mani fino in fondo alla sala.'
+  return 'Tutti gli eventi riusciti. Ora punta ai Perfetto!'
+}
+
+// La versione 4 separa i nuovi punti da quelli dei regolamenti precedenti.
+export function record(score, song, storage) {
+  const key = 'border-slam:' + song + ':v4:best'
   try {
     if (storage === undefined) storage = localStorage
     const saved = Number(storage.getItem(key))
