@@ -12,7 +12,7 @@ export function concert(parent, tick) {
     const scene = {
       preload() {
         this.load.on('loaderror', () => fail(new Error('Palco non disponibile')))
-        this.load.image('stage', './stage.png')
+        this.load.image('stage', './stage.webp')
       },
       create() {
         paintFans(this)

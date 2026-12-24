@@ -25,7 +25,7 @@ button:active, .primary:active { scale: .96; }
 svg { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 #menu, #game { position: fixed; inset: 0; }
 #menu {
-  background: linear-gradient(90deg, #0d090888, transparent 56%), linear-gradient(0deg,#080504b3,transparent 19%), url('/cover.png') 62% center / cover;
+  background: linear-gradient(90deg, #0d090888, transparent 56%), linear-gradient(0deg,#080504b3,transparent 19%), url('/cover.webp') 62% center / cover;
 }
 .brand, .track, #tools { position: absolute; display: flex; align-items: center; gap: .45em; }
 .brand { left: var(--pad); top: var(--top); font: clamp(21px, 2vw, 36px)/1 var(--display); text-transform: uppercase; transform: skew(-7deg); }
@@ -68,7 +68,7 @@ h1 img { display: block; width: 100%; pointer-events: none; }
 @media (max-aspect-ratio: 4/5) {
   #menu {
     background: linear-gradient(180deg, #0d0807cb, transparent 27%, transparent 58%, #0c0807db 81%,#0c0909 100%),
-      url('/cover.png') 81% center / auto 83% no-repeat, #120e0c;
+      url('/cover.webp') 81% center / auto 83% no-repeat, #120e0c;
   }
   .brand { top: calc(var(--top) + 6px); }
   #intro { inset: calc(var(--top) + 46px) 0 calc(var(--foot) + 48px); width: auto; transform: none; grid-template-rows: 1fr auto auto; }
