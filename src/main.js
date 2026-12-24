@@ -13,17 +13,10 @@ const $ = s => document.querySelector(s)
 const game = $('#game'), menu = $('#menu'), stick = $('#stick'), button = $('#action')
 const track = songs[0]
 const song = new Audio()
-const live = import.meta.env.DEV
 $('#title').textContent = $('#clock span').textContent = track.title
 $('#artist').textContent = track.artist
-if (live) {
-  song.preload = 'metadata'
-  song.src = track.src
-} else {
-  $('.track').textContent = 'Anteprima senza audio'
-  $('#clock span').textContent = 'Anteprima'
-  $('#sound').hidden = true
-}
+song.preload = 'metadata'
+song.src = track.src
 
 let scene, pit, show, playing = false, clock = 0, pending = 0
 let pointer, x = 0, y = 0, act = false, held = false
@@ -87,10 +80,8 @@ $('#later').onclick = () => tune(20)
 // L'orologio del lettore avanza a scatti: lo si segue in modo fluido.
 function now(dt) {
   clock += dt
-  if (live) {
-    const gap = song.currentTime - clock
-    clock += Math.abs(gap) > .1 ? gap : gap*.1
-  }
+  const gap = song.currentTime - clock
+  clock += Math.abs(gap) > .1 ? gap : gap*.1
   return Math.max(0, clock - sync/1000)
 }
 
@@ -257,13 +248,11 @@ function tick(dt, aspect) {
   const time = playing ? now(dt) : Math.max(0, clock - sync/1000)
   const beat = pulse(show.beats, time), over = time >= show.end
   if (!playing) return { p: pit, time, beat, over, idle: true }
-  const duration = live ? song.duration : track.duration
   const dir = direction()
   if (dir.walking) moved = true
   pit = roundStep(pit, {time, dt, aspect, ...dir, act, held: held || keys.has('Space')}, show)
   act = false
-  hud(time, duration, beat.period)
-  if (!live && time>=duration) finish()
+  hud(time, song.duration, beat.period)
   return { p: pit, time, beat, over, show, walking: dir.walking }
 }
 
@@ -318,13 +307,13 @@ function finish() {
 
 function prepare(resume) {
   if (!resume) {
-    const seed = live && new URLSearchParams(location.search).get('seed')
+    const seed = import.meta.env.DEV && new URLSearchParams(location.search).get('seed')
     pit = start()
     show = gig(track, seed ? Number(seed) : Math.random() * 2**32)
     clock = 0
     moved = false
     seen = { mood: 0, moods: [] }
-    if (live) song.currentTime = 0
+    song.currentTime = 0
   }
   open('#loading')
   $('#retry').hidden = true
@@ -343,7 +332,7 @@ async function play(resume = false) {
   prepare(resume)
   try {
     loading ??= engine.then(m => m.concert($('#venue'), tick))
-    const [stage] = await Promise.all([loading, live && song.play()])
+    const [stage] = await Promise.all([loading, song.play()])
     if (pending !== request) return
     scene = stage
     scene.scene.resume()
@@ -355,7 +344,7 @@ async function play(resume = false) {
     console.error(error)
     stop()
     message('#loading h2', 'Concerto interrotto')
-    message('#status', song.error ? 'Verifica che il PC abbia l’MP3 di ' + track.title + '.' : 'Controlla la connessione e riprova.')
+    message('#status', 'Controlla la connessione e riprova.')
     $('#retry').hidden = false
   }
 }

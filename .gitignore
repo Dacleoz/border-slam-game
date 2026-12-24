@@ -1,6 +1,7 @@
 node_modules/
 dist/
 *.mp3
+!public/songs/*.mp3
 .env*
 *.local
 coverage/

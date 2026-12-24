@@ -5,7 +5,7 @@ export const songs = [{
   id: 'atlas-forgotten',
   title: 'Atlas Forgotten',
   artist: 'Eyes of Noah',
-  src: '/prova/brano.mp3',
+  src: 'songs/Eyes of Noah - Atlas Forgotten - Atlas Forgotten.mp3',
   duration: 207,
   end: 203.5,
   tempo: [[.096, 85.5], [16.934, 84.5], [40.36, 85.5], [65.626, 84.5],
