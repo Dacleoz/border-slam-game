@@ -15,3 +15,29 @@ Create a professional, custom hand-lettered punk hardcore game title logo as a t
 ## [Palco](../art/stage.png)
 
 Create a professional ultra wide landscape 3:1 illustration for the background layer of a 2D arcade punk game. A straight-on symmetrical view of JUST THE EMPTY STAGE in a tiny underground hardcore punk concert warehouse. Small, intimate, messy. Stage almost fills frame, camera raised slightly, looking down at stage. A row of large banks of rectangular BLACK speakers to far left and right with circular speaker drivers outlined in scarlet and ivory, battered black amps covered with little stickers and white gaffer tape crosses. Steel beams of industrial roof, messy loose cables, red spotlights pour down dramatic cones of brilliant vermilion and fire orange light from both sides into atmospheric haze high up. A HUGE ragged black rectangular fabric banner is hanging centered on the back wall across the upper middle third reading exactly "BORDER SLAM" in one single line, bold white punk-rock brush lettering and small lightning bolt slashes. Preserve lots of red backlight between the amps. The bottom 35 percent of image is clear open grimy flat burnt orange red painted stage platform where the game will layer its characters, some snaking black cables and two wedge monitors in front edges near either side but center of floor empty, stage lip at very bottom. No people of any kind, NO crowd, no musical instruments, no drum kit, no guitars, no text except that banner, no HUD. High impact stylized hand-inked screenprint illustration like an American underground punk comic gig poster, thick expressive jet black outlines and solid black shadows, chunky simplified details for legibility on a small screen, distressed halftone gradients and speckles. Restricted palette of ONLY black, deep oxblood, glowing saturated vermilion red, orange lights and warm cream paper highlights. Loud, dynamic, gritty. No 3D, no realism, no smooth gradients. Wide panoramic frame, full bleed.
+
+## Protagonista illustrato: da generare
+
+Il protagonista in gioco è ancora disegnato in codice. Servono 7 immagini separate, che il gioco muoverà come un pupazzo snodato.
+
+**Come generarle**
+1. Allega sempre `art/cover.png` come riferimento di stile e personaggio.
+2. Genera per prima `head-grin`. Quando ti convince, allegala a tutte le richieste successive.
+3. Salva PNG quadrati da 1024 × 1024 con sfondo trasparente in `art/hero/`, con i nomi indicati sotto.
+4. Controlla le immagini anche rimpicciolite a 80 pixel: devono restare leggibili.
+
+**Testo comune, da mettere all'inizio di ogni richiesta**
+
+> Single isolated game asset, transparent background, square 1024x1024, centered with 8% margin. Same character as the reference: stylized cartoon punk with squared face, black dot eyes, thick expressive eyebrows, wild spiky black hair with a vivid acid lime green forelock (#ddff19), small silver ear hoop, warm peach skin (#ffbc78). Hand-inked underground punk comic style, very thick black brush outline of uniform weight, big flat color blocks, sparse halftone only in shadows. Front view, light from above. Chunky simplified shapes readable at 80 pixels. No text, no background, no drop shadow, no 3D, no gradients, no photorealism, no anime. Draw ONLY the body part described, cleanly cut out, nothing else.
+
+| File | Da aggiungere al testo comune |
+|---|---|
+| `head-grin.png` | Head and hair only, no neck. Huge mischievous joyful grin with chunky teeth. Head fills the frame, chin at the bottom center. |
+| `head-scream.png` | Exactly the same head, size and position as the attached head. Mouth wide open screaming with joy, eyebrows raised. |
+| `head-pain.png` | Exactly the same head, size and position as the attached head. Eyes squeezed shut, gritted teeth, one small ivory plaster on the cheek. |
+| `head-focus.png` | Exactly the same head, size and position as the attached head. Eyebrows low, eyes looking up, tongue sticking out of the corner of the mouth. |
+| `torso.png` | Torso only, no head, no arms, no legs. Black sleeveless band t-shirt with a big bold ivory cartoon skull, studded belt at the bottom. Short stub of neck on top. |
+| `arm.png` | One single right arm hanging straight down, vertical, shoulder at the top center, closed fist at the bottom. Black t-shirt sleeve, studded black wristband. |
+| `leg.png` | One single leg, vertical, hip at the top center. Ripped black jeans, black and white high-top sneaker pointing slightly to the right. |
+
+Braccio e gamba sinistri si ottengono specchiando quelli destri. L'integrazione è un passo successivo: fino ad allora resta il personaggio attuale.
