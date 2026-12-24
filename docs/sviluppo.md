@@ -35,3 +35,59 @@
 1. **Regole.** Scritti prima i test. Circle pit, Wall of death, Coro e Accendini riusano il sistema dei richiami. I tempi sono provvisori e vanno regolati a orecchio sul brano.
 2. **Scena.** Disegnati il cerchio che gira, la folla che si apre e si richiude, la zona del via e gli accendini.
 3. **Animazioni.** Il giocatore si gira nella direzione di marcia, oscilla a ogni passo, si allunga nel salto, si schiaccia all'atterraggio e respira da fermo. Il pubblico salta a tempo, fa headbanging o ondeggia. Negli Accendini tre fan su quattro alzano l'accendino, che ha una fiamma tremolante, e la sala si oscura.
+
+## Carica, pogo a tempo e regia
+
+1. **Problema.** Nelle simulazioni, muoversi e cliccare a caso dava 8.220–9.890 punti, con la Leggenda a 9.000. Gli eventi si potevano ignorare e avevano orari scritti per un solo brano.
+2. **Canzoni.** `src/songs.js` contiene solo i dati del brano: durata, fine della musica e mappa del tempo. Atlas Forgotten alterna circa 171 e 169 BPM (170 in un tratto), quindi un solo valore andrebbe fuori tempo. Si usa il battito dimezzato, circa 85 al minuto. I valori vengono dall'analisi dell'MP3 e vanno confermati a orecchio.
+3. **Regia.** `src/director.js` crea una scaletta diversa a ogni partita da durata, battiti e un seme casuale. Tutorial di 12 secondi, solo eventi facili nel primo terzo, almeno un Wall of death, Ultimo giro in chiusura. In sviluppo `?seed=3` ripete la stessa scaletta.
+4. **Carica.** `src/hype.js` contiene tutti i valori da tarare: guadagni, perdite, soglie 35 e 70 con punti ×2 e ×3, stanchezza per i tuffi ripetuti. In alto si sale più piano e la sala si raffredda.
+5. **Wall of death.** Si sceglie un lato, si tiene premuto e si rilascia sul VIA. Perfetto entro 70 ms, Buono entro 130 ms.
+6. **Mobile.** Solo verticale. In orizzontale il gioco va in pausa e invita a ruotare il telefono. La sincronia per le cuffie Bluetooth si regola dalla pausa. La tastiera resta per le prove su PC.
+7. **Scena.** Phaser usa WebGL quando disponibile, perché con Canvas le tinte non hanno effetto. Il disegno segue i pixel reali dello schermo fino a 2×. Con "riduci movimento" attivo non ci sono scosse né fermi immagine.
+8. **Taratura.** I test `balance-*` simulano 20 scalette su tre brani, di cui due fittizi. Chi clicca a caso resta Nuova leva, chi va a tempo senza eventi arriva al massimo a Mosher, chi va a tempo e completa gli eventi diventa Leggenda, chi parte male può ancora chiudere con il locale in fiamme.
+9. **Record.** Il punteggio ha una chiave nuova per brano (`v2`). I record del vecchio regolamento restano salvati ma non vengono mostrati.
+
+Per aggiungere un brano basta una voce in `songs.js`. Mancano ancora la schermata di scelta e il file audio nella build pubblica.
+
+## Pubblico a zone e imprevisti
+
+1. **Zone.** `src/zones.js` divide la sala in 6 parti. Un pogo a tempo scalda quella in cui ti trovi, un tocco fuori tempo la raffredda. Dove il pubblico è già caldo si guadagna il 50% o il 25%. Accenderle tutte insieme dà un premio, al massimo ogni 30 secondi. Sostituisce la vecchia regola nascosta sui pogo ripetuti.
+2. **Imprevisti.** `src/surprises.js` contiene birra, mosher, crowd surfer e fan a terra, sempre uno alla volta. La regia li mette in scaletta: gli ultimi due solo nelle pause, dopo il primo terzo. Un evento che inizia li cancella senza penalità.
+3. **Risposte.** Il mosher arriva sul battito e si respinge con un pogo Perfetto. Il surfer si rilancia a tempo, se cade resta a terra. Due tocchi a tempo rialzano un fan, che entra nella crew.
+4. **Crew.** Fino a 3 fan. Ognuno assorbe un colpo di birra, mosher o surfer. Security e Wall of death restano a carico del giocatore.
+5. **Taratura.** Con le nuove fonti di punti le soglie dei gradi sono 37, 60 e 95 punti al secondo. Chi clicca a caso resta sempre al primo grado.
+6. **Scena.** Il pubblico mostra il calore con colore e pose, ha altezze diverse e sagome scure in fondo. Pavimento nuovo in verticale con scotch, bicchieri, scarpe e retino. Con il locale in fiamme si accendono le fiamme sul palco.
+7. **Peso.** Copertina, titolo e palco sono in WebP. Gli originali restano in `art/`, fuori dalla build.
+8. **Prova.** Nel browser a 390 × 844 e 320 × 568, con un giocatore automatico e salti nel brano: spallata, rilancio, colpo del surfer, fan rialzato e ignorato, colpo assorbito, sala accesa, finale e riavvio. Restano da provare un telefono vero e la sincronia a orecchio.
+
+## Circle pit con l'analogico e frasi ritmiche
+
+1. **Misura iniziale.** Su 40 partite simulate, pogare a tempo da fermi dava circa 7.900 punti e girando la sala 9.800, quasi sempre da Mosher. Il giocatore era molto più veloce del cerchio da seguire.
+2. **Circle pit.** `src/circle.js` contiene le regole, in 16 battiti: corsa, spinte (battiti 6–8), sprint, spallata sul battito 16. La rotazione si misura in giri per battito nel verso giusto. Le frecce valgono Perfetto entro 100 ms e Buono entro 200 ms, più larghe del pogo perché il pollice sull'analogico è meno preciso. Una caduta dura 1,6 battiti e toglie un quarto del premio, fino alla metà.
+3. **Secondo Circle pit.** La regia lo mette nella seconda metà del brano vero, con tre frecce e inversione del verso. Nei brani molto corti può mancare.
+4. **Frasi.** `director.rhythm` crea frasi di quattro battiti, ripetute due volte e sempre più varie. Il tutorial non ha pause. Mosher e surfer non arrivano mai su una pausa.
+5. **Punti.** Pogo da 20/10 a 16/8, sala accesa da 200 a 100. Il solo pogo non supera il 69,9 di Carica, ma tiene acceso un locale già in fiamme. Soglie dei gradi: 48, 65 e 85 punti al secondo. I record usano la chiave `v3`, quelli precedenti restano salvati ma non vengono mostrati.
+6. **Taratura.** Nei test `balance-*` chi va a tempo da fermo, chi preme su ogni battito e chi gira la sala senza fare gli eventi resta Nuova leva. Chi fa anche gli eventi diventa Leggenda.
+7. **Scena.** Quattro pose di corsa e una di spinta in `art.js`. I corridori sono 22, in sei branchi irregolari. Il gesto richiesto compare vicino al personaggio e attorno al joystick.
+8. **Prova.** 103 test passati. Nel browser a 390 × 844 e 320 × 568, con un giocatore automatico che usa il joystick a schermo e salti nel brano: vittoria, caduta e rialzo, inversione, spallata, finale e riavvio. Restano da provare un telefono vero e la comodità del gesto.
+
+## Pogo a fasi, palco da aprire e Remata
+
+Questa sezione sostituisce nastro, frasi ritmiche, combo, stanchezza dei tuffi e raffreddamento delle zone descritti sopra.
+
+1. **Ciclo del palco.** `src/zones.js` accende il settore più vicino al giocatore e, in caso di errore, spegne il più lontano. Con 6 settori `p.gate` diventa vero e `action()` propone Sali al posto di Poga. Coro, Stage dive e Mani in alto aprono il palco da soli, Tutti nel pit lo lascia aperto se riesce. Con il palco aperto il pulsante torna come Spallata solo se il mosher è vicino.
+2. **Giro completo.** Vale quando si arriva in fondo. Dopo il giro la sala è spenta.
+3. **Remata.** `src/rowing.js` contiene le regole. `src/gesture.js` raccoglie ciò che condivide con `circle.js`: giudizio delle frecce, cadute, colpo finale e premio.
+4. **Regia.** Primo evento da 20 secondi. Pausa di almeno 12,5 secondi prima degli eventi con un gesto nuovo, 4,5 prima di quelli basati su pogo o palco. Nei brani corti si tolgono prima gli eventi a rotazione, poi il secondo Circle pit, poi la Remata.
+5. **Punti.** Evento 400, giro completo 100, tuffo 60, salita 30, surf 10 al secondo. Soglie dei gradi: 35, 96 e 118 punti al secondo. I record usano la chiave `v4`, quelli precedenti restano salvati ma non vengono mostrati.
+6. **Taratura.** In media, sul brano vero: a caso 16 punti al secondo, solo pogo a tempo 14, solo giri di palco 72, tutto con precisione 146. I test richiedono Nuova leva per i primi due, Mosher per il terzo, Leggenda per l'ultimo.
+7. **Scena.** Quattro pose da seduti in `art.js`. Ventidue rematori e un capitano, con la tirata che parte dalla prua e arriva a poppa. Il pubblico attorno fa il mare. Quando il palco è aperto la folla lascia un varco e le frecce a terra indicano la strada.
+8. **Prova.** 108 test passati. Nel browser a 390 × 844 e 320 × 568, con un giocatore automatico e salti nel brano: ciclo completo, discesa all'inizio di un evento, Remata vinta e persa con caduta in mare, Circle pit, Wall of Death, finale e riavvio. Restano da provare un telefono vero e la comodità del su e giù.
+9. **Leggibilità.** Joystick ridotto da 101 a 70 pixel su uno schermo da 390, con un'area sensibile più larga del disegno e la stessa corsa del pollice. L'anello del battito è disegnato sopra il pubblico, con bordo scuro e lampo sul battito. I suggerimenti stanno tutti in alto e il campo finisce sopra il joystick, così niente copre l'anello.
+10. **Palco più visibile.** Su uno schermo da 390 × 844 il palco passa da 176 a 203 pixel. Il pubblico è più piccolo del 13%, il protagonista del 10%, la band e il cantante sono più grandi. Stato e suggerimento stanno su una sola riga: accanto al suggerimento restano solo i numeri. Provato anche a 320 × 568, a 60 fotogrammi al secondo.
+11. **Wall of Death più corto.** Dall'inizio al VIA passano poco più di 6 secondi invece di 10 (`READY` in `director.js`). Il tempo liberato va alle pause lunghe fra gli eventi.
+12. **Eventi e tuffo separati.** Un evento non inizia mentre il giocatore è sul palco, in volo o sulle mani: riparte dal battito in corso appena torna nel pit, con la stessa durata, e se serve sposta quello dopo. L'Ultimo giro finisce comunque con il brano. Surfer e fan a terra arrivano solo con il palco chiuso. In 60 partite simulate nessuna sovrapposizione, tutti gli eventi giocati, ritardo massimo 5 secondi.
+13. **Mosher più rapido.** Arriva 1,9 secondi dopo l'avviso, più l'attesa del battito, invece di 3,2. Corre anche il 20% più veloce.
+14. **Una cosa alla volta.** `stageFree()` in `pit.js` tiene chiuso il palco durante un evento non ancora concluso e mentre c'è un surfer o un fan a terra. Se la sala era già accesa, si sale appena finisce.
+15. **Quattro persone da aiutare.** Una per ogni pausa lunga, alternando surfer e fan a terra: due e due nel brano vero. Se il palco è aperto o manca poco all'evento, aspettano, anche fino alla pausa dopo. In 60 partite simulate di chi usa il palco sono arrivate sempre tutte e quattro.

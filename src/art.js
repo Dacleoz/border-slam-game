@@ -2,6 +2,13 @@
 const ink = '#100d15', paper = '#ffebc1', lime = '#dcff18'
 // Posa con l'accendino nella mano destra. La punta è relativa al centro, in frazioni del lato.
 export const LIGHTER = 9
+// Braccia conserte: il pubblico che non si è ancora scaldato.
+export const BORED = 10
+// Corsa di profilo in quattro tempi, poi la spinta a braccia tese.
+export const RUN = 11, PUSH = 15
+// Remata da seduti: allungo, presa, tirata, ritorno.
+export const ROW = 16
+const POSES = 20
 const lighterArm = -2.15
 export const lighterTip = { x: (12 - 37 * Math.sin(lighterArm)) / 100, y: (7 + 37 * Math.cos(lighterArm)) / 100 }
 
@@ -23,12 +30,68 @@ function figure(c, style, pose) {
   const skin = ['#ffbc78','#f78e56','#ac513a','#ef7c55','#dc734e','#ffad69','#9b4a36','#ffae62','#ff9354','#bc704c','#fa9964'][style]
   const hair = [lime,'#ee331a','#ffb768','#352335','#e99b47','#30202b','#f3503b','#ffb01c','#ff2939',ink,'#58f7ec'][style]
   const shirt = [ink,'#301e26','#25202b','#942d27',ink,'#c45636',ink,'#d57c0b','#ee1c29',ink,ink][style]
-  const swing = [0, 5, -5, 9, 0, 0, 0, 6, 14, 0][pose]
+  const swing = [0, 5, -5, 9, 0, 0, 0, 6, 14, 0, 0][pose] ?? 4
   body()
   face()
   gear()
 
+  // Arto con due segmenti: contorno scuro e colore sopra.
+  function limb(points, width, color) {
+    const d = 'M' + points.map(p => p.join(' ')).join('L')
+    draw(d, null, width + 5)
+    draw(d, null, width, color)
+  }
+
+  function leg(far, stride) {
+    const [knee, foot] = [[[64,79],[72,90]], [[59,84],[43,88]], [[44,85],[27,83]], [[53,85],[50,94]]][stride]
+    limb([[far ? 54 : 47,75], knee, foot], 8, far ? '#241d22' : '#4a3a43')
+    limb([foot, [foot[0] + (stride === 2 ? 1 : 7), foot[1] + (stride === 2 ? -6 : 0)]], 5, far ? '#3c3036' : paper)
+  }
+
+  function arm(far, stride) {
+    const from = [far ? 61 : 39, 58]
+    const [elbow, hand] = pose === PUSH ? [[far ? 75 : 62, far ? 58 : 66], [far ? 93 : 88, far ? 54 : 64]]
+      : [[[30,69],[20,59]], [[40,71],[52,68]], [[56,70],[71,60]], [[42,71],[54,70]]][stride]
+    limb([from, elbow, hand], 7, skin)
+    dot(...hand, 5.5, ink)
+    dot(...hand, 4, skin)
+  }
+
+  // Braccia e gambe si alternano: quando una gamba è avanti, il braccio dello stesso lato è indietro.
+  function sprinting() {
+    const stride = pose === PUSH ? 0 : pose - RUN
+    leg(true, (stride + 2) % 4)
+    arm(true, (stride + 2) % 4)
+    leg(false, stride)
+    return () => arm(false, stride)
+  }
+
+  // Seduti di fronte: gambe piegate davanti, braccia che si allungano verso il palco e tirano al petto.
+  function seated() {
+    const [elbow, hand] = [[[20,45],[23,27]], [[17,55],[17,41]], [[15,69],[37,71]], [[17,65],[24,53]]][pose - ROW]
+    const mirror = ([x, y]) => [100 - x, y]
+    return () => {
+      for (const flip of [p => p, mirror]) {
+        limb([[43,78], [27,81], [33,92]].map(flip), 9, '#4a3a43')
+        limb([[33,92], [25,93]].map(flip), 6, paper)
+        limb([[38,58], elbow, hand].map(flip), 7, skin)
+        dot(...flip(hand), 6, ink)
+        dot(...flip(hand), 4.5, skin)
+      }
+    }
+  }
+
   function body() {
+    const near = pose >= ROW ? seated() : pose >= RUN && sprinting()
+    if (!near) limbs()
+    draw('M36 49L28 60L35 65L37 62L34 79H66L64 62L68 65L73 59L62 49Z',shirt)
+    draw('M42 61L46 58H56L59 63L56 69H54V73H46V69L42 67Z', hero ? paper : hair,0)
+    dot(47,64,2.4,ink); dot(54,64,2.4,ink)
+    if (pose === BORED) folded()
+    if (near) near()
+  }
+
+  function limbs() {
     const raised = pose === 3 || pose === 4 || pose === 7
     for (const dir of [-1, 1]) {
       c.save()
@@ -49,12 +112,16 @@ function figure(c, style, pose) {
       if (pose === LIGHTER && dir > 0) draw('M-3 26H3V36H-3Z','#e8322a',2)
       c.restore()
     }
-    draw('M36 49L28 60L35 65L37 62L34 79H66L64 62L68 65L73 59L62 49Z',shirt)
-    draw('M42 61L46 58H56L59 63L56 69H54V73H46V69L42 67Z', hero ? paper : hair,0)
-    dot(47,64,2.4,ink); dot(54,64,2.4,ink)
+  }
+
+  // Avambracci incrociati sopra la maglietta.
+  function folded() {
+    draw('M29 60L61 75L65 67L33 53Z', skin, 2.8)
+    draw('M71 60L39 75L35 67L67 53Z', skin, 2.8)
   }
 
   function armAngle(dir, raised) {
+    if (pose === BORED) return .1
     if (pose === 8) return -1.65 + dir * .4
     if (pose === LIGHTER) return dir > 0 ? lighterArm : -.55
     if (singer) return dir > 0 ? -1.9 + swing * .12 : -1.22
@@ -107,6 +174,11 @@ function figure(c, style, pose) {
       return
     }
     dot(40,36,2.7,ink); dot(61,36,2.7,ink)
+    if (pose === BORED) {
+      draw('M34 31h12m10 0h12',null,3.3)
+      draw('M43 47L58 45',null,3.3)
+      return
+    }
     draw('M33 29l11 5m12-1 11-5',null,3.3)
     if (singer || pose === 7) {
       draw('M36 42L64 40L60 50L50 54L41 51Z',ink)
@@ -158,14 +230,33 @@ function figure(c, style, pose) {
   }
 }
 
+// Il protagonista ha un bordo chiaro che lo stacca dalla folla. Serve un po' di margine nel riquadro.
+export const HERO = .92
+function outlined(c, pose) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 200
+  const d = canvas.getContext('2d')
+  d.setTransform(2*HERO, 0, 0, 2*HERO, 100*(1-HERO), 100*(1-HERO))
+  figure(d, 0, pose)
+  const edge = document.createElement('canvas')
+  edge.width = edge.height = 200
+  const e = edge.getContext('2d')
+  e.drawImage(canvas, 0, 0)
+  e.globalCompositeOperation = 'source-in'
+  e.fillStyle = paper
+  e.fillRect(0, 0, 200, 200)
+  for (let i = 0; i < 16; i++) c.drawImage(edge, 2.6*Math.cos(i*Math.PI/8), 2.6*Math.sin(i*Math.PI/8), 100, 100)
+  c.drawImage(canvas, 0, 0, 100, 100)
+}
+
 export function paintFans(scene) {
-  const counts = [10,10,10,10,10,10,10,3,3,4,3]
+  const counts = [...Array(7).fill(POSES),3,3,4,3]
   for (const [style, poses] of counts.entries()) {
     const sheet = scene.textures.createCanvas('fan'+style, poses*200, 200)
     const c = sheet.context
     c.scale(2,2)
     for (let pose = 0; pose < poses; pose++) {
-      figure(c, style, pose)
+      style ? figure(c, style, pose) : outlined(c, pose)
       sheet.add(pose, 0, pose*200, 0, 200, 200)
       c.translate(100,0)
     }
@@ -173,35 +264,71 @@ export function paintFans(scene) {
   }
 }
 
+// Pavimento verticale come lo schermo: assi, scotch, oggetti persi e retino ai bordi come in copertina.
 export function paintFloor(scene) {
-  const tile = scene.textures.createCanvas('floor', 960, 720)
+  const W = 780, H = 1120
+  const tile = scene.textures.createCanvas('floor', W, H)
   const c = tile.context
+  const pick = list => list[Math.floor(Math.random()*list.length)]
+  const place = (x, y, angle, paint) => {
+    c.save()
+    c.translate(x,y)
+    c.rotate(angle)
+    paint()
+    c.restore()
+  }
   c.fillStyle = '#522524'
-  c.fillRect(0,0,960,720)
-  for (let y=0;y<720;y+=48) {
-    c.fillStyle = '#170f1544'
-    c.fillRect(0,y,960,2)
-    for(let x=Math.random()*180;x<960;x+=240) c.fillRect(x,y,2,48)
+  c.fillRect(0,0,W,H)
+  for (let y=0;y<H;y+=52) {
+    c.fillStyle = pick(['#5a2a2733','#43201f55','#6a302b2b'])
+    c.fillRect(0,y,W,52)
+    c.fillStyle = '#170f1566'
+    c.fillRect(0,y,W,3)
+    for(let x=Math.random()*200;x<W;x+=240) c.fillRect(x,y,3,52)
   }
-  for(let i=0;i<19000;i++) {
-    c.fillStyle = i%2 ? '#f8976029' : '#100d1538'
-    c.fillRect(Math.random()*960,Math.random()*720,Math.random()*7,Math.random()*2)
+  for(let i=0;i<17000;i++) {
+    c.fillStyle = i%2 ? '#f8976024' : '#100d1538'
+    c.fillRect(Math.random()*W,Math.random()*H,Math.random()*7,Math.random()*2)
   }
-  c.translate(480,295)
-  c.scale(1,.75)
-  c.strokeStyle = '#f7915a44'
-  c.lineWidth = 6
-  c.beginPath()
-  c.arc(0,0,200,0,2*Math.PI)
-  c.stroke()
-  c.lineWidth = 26
-  c.stroke(new Path2D('M-100 -120L95 122M-82 128L100 -108'))
-  c.setTransform(1,0,0,1,0,0)
-  const light = c.createRadialGradient(480,250,10,480,250,500)
-  light.addColorStop(0,'#ff553022')
-  light.addColorStop(.58,'#290d180f')
-  light.addColorStop(1,'#0e0911df')
-  c.fillStyle=light
-  c.fillRect(0,0,960,720)
+  // Scotch da palco, sempre lontano dal verde dei comandi.
+  for (const [x,y,angle,color] of [[250,150,.5,'#ffebc1'],[262,158,-.9,'#ffebc1'],[560,420,-.3,'#d8683a'],[180,640,1.2,'#ffebc1'],[610,820,.2,'#d8683a']])
+    place(x,y,angle,() => {
+      c.fillStyle = color + '66'
+      c.fillRect(-46,-8,92,16)
+      c.fillStyle = '#100d1530'
+      for (let i=-40;i<46;i+=14) c.fillRect(i,-8,2,16)
+    })
+  for (let i=0;i<9;i++) place(70+Math.random()*(W-140),120+Math.random()*(H-240),Math.random()*6,() => i%3 ? cup() : shoe())
+  halftone()
   tile.refresh()
+
+  function shape(d, fill) {
+    const path = new Path2D(d)
+    c.fillStyle = fill
+    c.fill(path)
+    c.strokeStyle = ink + 'cc'
+    c.lineWidth = 3
+    c.lineJoin = 'round'
+    c.stroke(path)
+  }
+  function cup() {
+    shape('M-14 -9L14 -13V13L-14 9Z', '#a8412f')
+    shape('M14 -13Q20 0 14 13Q8 0 14 -13Z', '#d9b48c')
+  }
+  function shoe() {
+    shape('M-20 6V-12H-6L2 -4L20 0Q25 6 20 10H-20Z', '#2b2028')
+    shape('M-20 10H22V15H-20Z', '#cdb592')
+  }
+  // Punti sempre più grandi verso i bordi: l'ombra della sala.
+  function halftone() {
+    c.fillStyle = '#120a12'
+    for (let y=0, row=0;y<H+12;y+=11, row++) for (let x=row%2*5.5;x<W+12;x+=11) {
+      const d = Math.hypot((x-W/2)/(W*.56),(y-H*.45)/(H*.56))
+      const r = Math.min(6.4,(d-.55)*9)
+      if (r < .6) continue
+      c.beginPath()
+      c.arc(x,y,r,0,Math.PI*2)
+      c.fill()
+    }
+  }
 }

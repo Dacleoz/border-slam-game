@@ -1,111 +1,137 @@
-import { test } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { start, step, action, double, hands } from '../src/pit.js'
+import { start, step, action, hands } from '../src/pit.js'
 
-const press = (p, t) => step(p, { time: t, act: true })
-const move = (p, t, x, y, dt = 1) => step(p, { time: t, x, y, dt })
+const on = (index, grade = 2) => ({ index, grade })
+const press = (p, time, beat = on(Math.round(time * 100))) => step(p, { time, act: true, held: true, beat })
+const move = (p, time, x, y, dt = 1) => step(p, { time, x, y, dt })
+const event = extra => ({ done: false, ...extra })
 
-test('Poga assegna 10 punti una volta per salto, il bonus segue il brano', () => {
-  const pit = start()
-  assert.equal(action(pit), 'Poga')
-  const jump = press(pit, 103.9)
-  assert.equal(jump.score, 10)
-  assert.equal(press(jump, 104).score, 10)
-  const bonus = press(jump, 115)
-  assert.equal(bonus.score, 30)
-  assert.equal(press(bonus, 126).score, 40)
-  assert.deepEqual([103.99, 104, 125.99, 126].map(double), [false, true, true, false])
-  assert.deepEqual(start(), pit)
+test('Il pogo vale una volta per battito, fuori tempo è un errore', () => {
+  const jump = press(start(), 1, on(3, 1))
+  assert.deepEqual(jump.move, { name: 'pogo', grade: 1 })
+  assert.equal(jump.jump, 1)
+  assert.equal(press(jump, 1.05, on(3)).move.name, 'miss')
+  assert.equal(press(jump, 1.4, on(4, 0)).move.name, 'miss')
+  assert.equal(press(jump, 1.4, on(4, 0)).jump, 1)
+  assert.deepEqual(press(jump, 1.7, on(4)).move, { name: 'pogo', grade: 2 })
+  assert.equal(move(jump, 1.1, 0, 0).move, undefined)
 })
 
-test('Il palco si raggiunge dal centro e i punti non si ripetono restando fermi', () => {
-  const left = move(start(), 1, -1, -1, 3)
-  assert.equal(action(left), 'Poga')
-  const edge = move(start(), 1, 0, -1, 3)
+const free = () => ({ ...start(), gate: true })
+test('Il palco è chiuso finché la sala non è accesa, poi il pogo sparisce', () => {
+  assert.equal(action({ ...start(), y: 0 }), 'Poga')
+  assert.equal(action(free()), '')
+  assert.equal(action({ ...free(), y: 0 }), 'Sali')
+  for (const id of ['chorus', 'dive', 'surf']) assert.equal(action({ ...start(), y: 0, event: event({ id }) }), 'Sali')
+  for (const id of ['pogo', 'finale']) assert.equal(action({ ...free(), y: 0, event: event({ id }) }), 'Poga')
+})
+
+test('Un evento o una persona da aiutare bloccano il palco, poi si può salire', () => {
+  const edge = { ...free(), y: 0 }
+  for (const id of ['lighters', 'wall', 'pogo']) assert.notEqual(action({ ...edge, event: event({ id }) }), 'Sali')
+  assert.equal(action({ ...edge, event: event({ id: 'pogo', done: true }) }), 'Sali')
+  for (const kind of ['surfer', 'fallen']) assert.equal(action({ ...edge, surprise: { kind, x: .9, y: .6 } }), '')
+  assert.equal(action({ ...edge, surprise: { kind: 'beer', x: .9, y: .6 } }), 'Sali')
+})
+
+test('Con il palco aperto il pulsante torna solo se il mosher è vicino', () => {
+  const p = x => ({ ...free(), surprise: { kind: 'mosher', x, y: .57 } })
+  assert.equal(action(p(.2)), 'Spallata')
+  assert.equal(action(p(-.08)), '')
+  assert.equal(press(p(.2), 1).move.name, 'pogo')
+})
+
+test('Il palco si raggiunge dal centro e serve una pausa fra salita e tuffo', () => {
+  assert.equal(action(move(free(), 1, -1, -1, 3)), '')
+  const edge = move(free(), 1, 0, -1, 3)
   assert.equal(action(edge), 'Sali')
   const stage = press(edge, 2)
+  assert.equal(stage.move.name, 'stage')
   assert.equal(action(stage), 'Tuffati')
-  assert.equal(move(stage, 3, 0, -1).score, 50)
-  assert.equal(press(stage, 2.1).score, 50)
-  const dive = press(stage, 3)
-  assert.equal(dive.score, 150)
+  assert.equal(press(stage, 2.37).mode, 'stage')
+  const dive = press(stage, 2.38)
   assert.equal(dive.mode, 'dive')
-  assert.equal(press(dive, 3.2).score, 150)
-})
-
-function surf(t) {
-  const edge = move(start(), t-2, 0, -1, 3)
-  const dive = press(press(edge, t-1), t)
-  return move(dive, t + 0.6, 0, 0, 0.02)
-}
-
-test('La folla sostiene il surf. Seguirla prolunga la corsa e poi si torna nel pit', () => {
-  function ride(t, follow) {
-    let p = surf(t)
-    assert.equal(p.mode, 'surf')
-    for (let i=1; i<=400 && p.mode==='surf'; i++) {
-      const dx = follow ? Math.sign(hands(p.y) - p.x) : -1
-      p = move(p, t + 0.6 + i/60, dx, 0, 1/60)
-    }
-    assert.equal(p.mode, 'pit')
-    assert.equal(action(p), 'Poga')
-    return p.score
-  }
-  const short = ride(5, false)
-  const long = ride(5, true)
-  assert.ok(long > short)
-  assert.equal(ride(110, true), long * 2)
-  assert.equal(start().score, 0)
-})
-
-test('Il primo salto è immediato. Si può saltare di nuovo dopo 380 ms', () => {
-  const first = press(start(), 0)
-  assert.equal(first.score, 10)
-  assert.equal(press(first, .379).score, 10)
-  assert.equal(press(first, .38).score, 20)
+  assert.equal(action(dive), '')
 })
 
 test('Il joystick sposta nelle due direzioni e il palco trattiene entro i bordi', () => {
   const p = step(start(), { time: 1, x: -1, y: 1, aspect: .5, dt: .5 })
   assert.ok(Math.abs(p.x - .345) < .001 && Math.abs(p.y - .88) < .001)
-  const edge = { ...start(), y: 0 }
-  assert.equal(action({ ...edge, y: .08 }), 'Poga')
+  const edge = { ...free(), y: 0 }
+  assert.equal(action({ ...edge, y: .08 }), '')
   for (const x of [.17, .83]) {
-    assert.equal(action({ ...edge, x }), 'Sali')
-    const side = move(press(edge, 2), 3, x < .5 ? -1 : 1, 1)
-    assert.deepEqual([side.x,side.y], [x,0])
+    const side = move(press({ ...edge, x }, 2), 3, x < .5 ? -1 : 1, 1)
+    assert.deepEqual([side.x, side.y], [x, 0])
   }
 })
 
-test('Il tuffo dura 550 ms, poi il surf dà 20 punti ogni mezzo secondo', () => {
+test('Il tuffo dura 550 ms, poi il surf premia ogni mezzo secondo', () => {
   const dive = press({ ...start(), mode: 'stage' }, .25)
-  assert.equal(action(dive), '')
   assert.equal(press(dive, .79).mode, 'dive')
   const ride = press(dive, .8)
   assert.equal(ride.mode, 'surf')
-  assert.equal(action(ride), '')
-  assert.equal(press(ride, 1.29).score, 100)
-  assert.equal(press(ride, 1.30).score, 120)
-  const right = move(ride, 1, 1, 0, .2)
-  assert.ok(Math.abs(right.x - ride.x - .12) < .001)
+  assert.equal(press(ride, 1.29).move, undefined)
+  assert.equal(press(ride, 1.3).move.name, 'surf')
 })
 
-test('Le mani partono al centro e disegnano una curva a destra, poi a sinistra', () => {
-  assert.ok(Math.abs(hands(.14)-.5) < .01)
-  assert.ok(hands(.32) > .67)
-  assert.ok(hands(.72) < .33)
+test('Seguire le mani porta in fondo alla sala, ignorarle fa cadere', () => {
+  const ride = follow => {
+    let p = press({ ...start(), mode: 'stage' }, .25), t = .8
+    for (p = move(p, t, 0, 0, .02); p.mode === 'surf'; t += 1 / 60) p = move(p, t, follow ? Math.sign(hands(p.y) - p.x) : -1, 0, 1 / 60)
+    return p.y
+  }
+  assert.equal(ride(true), 1)
+  assert.ok(ride(false) < .6)
 })
 
-test('Il surf tollera un breve vuoto e finisce al fondo della sala', () => {
-  const p = surf(3)
-  const gap = move({ ...p, x: 0 }, 4, 0, 0, .38)
-  assert.equal(gap.mode, 'surf')
-  assert.equal(move(gap, 4.01, 0, 0, .01).mode, 'pit')
-  assert.equal(press({ ...p, y: 1 }, 5).mode, 'pit')
+test('Accendini: prima si accende, poi il pulsante sparisce', () => {
+  const p = { ...start(), event: event({ id: 'lighters' }) }
+  assert.equal(action(p), 'Accendi')
+  const lit = press(p, 1)
+  assert.ok(lit.event.lit)
+  assert.equal(action(lit), '')
+  assert.equal(action({ ...p, event: { ...lit.event, done: true } }), 'Poga')
 })
 
-test('Raggiungere il bordo delle mani in tempo salva il surf', () => {
-  const p = { ...surf(3), x: hands(.7) - .165, y: .7 - .185*.02, lost: .37 }
-  assert.equal(move(p, 4, 0, 0, .02).mode, 'surf')
-  assert.equal(move(p, 4, -1, 0, .02).mode, 'pit')
+test('Il microfono c’è solo durante il Coro, a destra, una volta', () => {
+  const p = { ...start(), mode: 'stage', x: .6, event: event({ id: 'chorus' }) }
+  assert.equal(action(p), 'Mic Grab')
+  assert.equal(action({ ...p, x: .599 }), 'Tuffati')
+  assert.equal(action({ ...p, event: undefined }), 'Tuffati')
+  assert.equal(action({ ...p, event: { ...p.event, done: true } }), 'Tuffati')
+  assert.equal(press(p, 5).move.name, 'mic')
+  assert.equal(press(p, 5).mode, 'stage')
+})
+
+const wall = { ...start(), x: .1, event: event({ id: 'wall', go: 10 }) }
+const hold = (p, from, to) => step(press(p, from), { time: to, held: false })
+
+test('Wall of death: si carica dal lato rilasciando sul via', () => {
+  assert.equal(action(wall), 'Carica')
+  for (const [t, grade] of [[9.95, 2], [10.06, 2], [9.88, 1], [10.12, 1]]) {
+    const p = hold(wall, 9, t)
+    assert.equal(p.mode, 'charge')
+    assert.equal(p.charge.grade, grade)
+  }
+  const hit = move(hold(wall, 9, 10), 10.4, 0, 0)
+  assert.equal(hit.mode, 'pit')
+  assert.equal(hit.x, .5)
+  assert.equal(hit.slam, 10.4)
+  assert.deepEqual(hit.move, { name: 'slam', grade: 2 })
+})
+
+test('Un rilascio sbagliato non carica, ma si può premere di nuovo', () => {
+  for (const p of [hold(wall, 9, 9.8), hold(wall, 9, 10.2), hold(wall, 9.7, 10), hold({ ...wall, x: .4 }, 9, 10)]) {
+    assert.equal(p.mode, 'pit')
+    assert.equal(p.hold, undefined)
+  }
+  assert.equal(hold(hold(wall, 5, 6), 9, 10).mode, 'charge')
+  const planted = step(press(wall, 9), { time: 9.5, held: true, x: 1, dt: .5 })
+  assert.equal(planted.x, .1)
+})
+
+test('Se l’evento finisce mentre si tiene premuto, il giocatore torna libero', () => {
+  const p = step({ ...press(wall, 9), event: undefined }, { time: 12, held: true, x: 1, dt: .1 })
+  assert.equal(p.hold, undefined)
 })

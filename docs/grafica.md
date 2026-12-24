@@ -1,17 +1,43 @@
 # Grafica originale per Mosh Pit
 
-Le tre immagini sono state create con lo strumento integrato ImageGen. I personaggi giocabili e il pubblico sono disegnati a parte in JavaScript. Seguono le istruzioni originali per ciascuna immagine.
+Le tre immagini sono state create con lo strumento integrato ImageGen. I personaggi giocabili e il pubblico sono disegnati a parte in JavaScript. Gli originali PNG sono in `art/`. Il gioco usa le copie WebP in `public/`: circa 800 KB invece di 7 MB. Seguono le istruzioni originali per ciascuna immagine.
 
-## [Copertina](../public/cover.png)
+## [Copertina](../art/cover.png)
 
 Create a finished edge-to-edge ultra wide 16:9 horizontal illustrated key art background for an original punk hardcore arcade video game. ONLY ARTWORK, ABSOLUTELY NO LETTERING, no titles no text, no UI. This should feel like an outrageously well-designed hand-inked screenprinted gig poster from an underground punk comic artist. Main action composed ENTIRELY ON THE RIGHT TWO THIRDS of the image. Left 38% mostly very dark inky black grungy negative space shadow of the venue, fading to near solid charcoal/black so a title can go on top later.
 The iconic subject on the RIGHT is ONE extremely charismatic stylized cartoon punk metalhead crowd surfing, lying on the raised hands, feet towards left, face towards the viewer on right at about 74% across, 40% down. Huge exaggerated mischievous joyous grin with chunky teeth, black dot eyes under two thick expressive eyebrows, simple squared face, wild flowing spiky black hair with vivid ACID LIME GREEN forelock and rimlight, one little silver ear hoop. He wears a black band tee with a big bold ivory cartoon skull print, studded wristband, black ripped jeans, black white lace-up high-top sneakers. One hand is vividly making a correct metal horns sign up in the air. Comically foreshortened perspective, big chunky shapes, cool and cute original design. Dynamic and suspended diagonally over a sea of fans. Make his head large and instantly readable. Many graphic hands reaching up and visibly holding him, distinctive excited little angular punk heads along bottom edge. Powerful compositional diagonal, iconic foreground.
 Backdrop: a packed grimy small indoor industrial concert in a squat warehouse, glowing vermilion red stage lights, hot red-orange cross beams through haze, roof trusses with hanging cables, dark stacked speakers, silhouettes of a wild guitarist playing in red stage light on the far right. Hand inked dynamic energy strokes and little speckles. Screenprint halftone shadows, scratchy distressed edges, big flat color blocks, very bold thick expressive black brush outlines. Limited palette: very deep warm ink BLACK, brilliant scarlet vermilion RED, warm ivory paper, warm peach skin, and a single acidic yellow green pop for his hair. Black and red dominate. No gradients or 3D rendering, no photorealism, no anime. Authentic and polished, highly legible dramatic silhouettes. Nothing written anywhere. No borders. Keep LEFT third quiet, near-black almost empty; avoid empty space on the RIGHT. Large, punchy arcade title screen illustration.
 
-## [Titolo trasparente](../public/title.png)
+## [Titolo trasparente](../art/title.png)
 
 Create a professional, custom hand-lettered punk hardcore game title logo as a transparent PNG cutout asset. Only the exact text "MOSH PIT" in TWO stacked uppercase lines. First line reads "MOSH" in warm ivory cream ink (#fff1cf). Second line reads "PIT" in incredibly saturated neon acid chartreuse yellow green ink (#d4ff14). Entire wordmark forms an extremely tight energetic square-ish wide chunky shape, slightly tilted up toward the right. First line is a touch wider, second line nearly same width, letters touch and interlock. Huge bold chunky legible ALL CAPS aggressive hand-painted brush strokes, dry brush strokes and ink splatters, angular, highly dynamic fast graffiti lettering on a skate punk gig poster. Letters very thick, irregular sharp edges with subtle distressed black flecks, expressive but immediately readable. Thick black ink outline and hard-offset pure BLACK drop shadow, like a diecut punk skate graphic, one long vivid yellow-green rough brush swoosh just below the word PIT. Small vivid scarlet red comic lightning bolts as accents at the two side edges of the second word. Minimal gaps between big letters. Transparent background. Fill the image with the wordmark with slight safe margin on all sides. No extra text, no symbols besides the lightning accents, no tag line, no characters, no frame, no backdrop, no 3D, no glow.
 
-## [Palco](../public/stage.png)
+## [Palco](../art/stage.png)
 
 Create a professional ultra wide landscape 3:1 illustration for the background layer of a 2D arcade punk game. A straight-on symmetrical view of JUST THE EMPTY STAGE in a tiny underground hardcore punk concert warehouse. Small, intimate, messy. Stage almost fills frame, camera raised slightly, looking down at stage. A row of large banks of rectangular BLACK speakers to far left and right with circular speaker drivers outlined in scarlet and ivory, battered black amps covered with little stickers and white gaffer tape crosses. Steel beams of industrial roof, messy loose cables, red spotlights pour down dramatic cones of brilliant vermilion and fire orange light from both sides into atmospheric haze high up. A HUGE ragged black rectangular fabric banner is hanging centered on the back wall across the upper middle third reading exactly "BORDER SLAM" in one single line, bold white punk-rock brush lettering and small lightning bolt slashes. Preserve lots of red backlight between the amps. The bottom 35 percent of image is clear open grimy flat burnt orange red painted stage platform where the game will layer its characters, some snaking black cables and two wedge monitors in front edges near either side but center of floor empty, stage lip at very bottom. No people of any kind, NO crowd, no musical instruments, no drum kit, no guitars, no text except that banner, no HUD. High impact stylized hand-inked screenprint illustration like an American underground punk comic gig poster, thick expressive jet black outlines and solid black shadows, chunky simplified details for legibility on a small screen, distressed halftone gradients and speckles. Restricted palette of ONLY black, deep oxblood, glowing saturated vermilion red, orange lights and warm cream paper highlights. Loud, dynamic, gritty. No 3D, no realism, no smooth gradients. Wide panoramic frame, full bleed.
+
+## Protagonista illustrato: da generare
+
+Il protagonista in gioco è ancora disegnato in codice. Servono 7 immagini separate, che il gioco muoverà come un pupazzo snodato.
+
+**Come generarle**
+1. Allega sempre `art/cover.png` come riferimento di stile e personaggio.
+2. Genera per prima `head-grin`. Quando ti convince, allegala a tutte le richieste successive.
+3. Salva PNG quadrati da 1024 × 1024 con sfondo trasparente in `art/hero/`, con i nomi indicati sotto.
+4. Controlla le immagini anche rimpicciolite a 80 pixel: devono restare leggibili.
+
+**Testo comune, da mettere all'inizio di ogni richiesta**
+
+> Single isolated game asset, transparent background, square 1024x1024, centered with 8% margin. Same character as the reference: stylized cartoon punk with squared face, black dot eyes, thick expressive eyebrows, wild spiky black hair with a vivid acid lime green forelock (#ddff19), small silver ear hoop, warm peach skin (#ffbc78). Hand-inked underground punk comic style, very thick black brush outline of uniform weight, big flat color blocks, sparse halftone only in shadows. Front view, light from above. Chunky simplified shapes readable at 80 pixels. No text, no background, no drop shadow, no 3D, no gradients, no photorealism, no anime. Draw ONLY the body part described, cleanly cut out, nothing else.
+
+| File | Da aggiungere al testo comune |
+|---|---|
+| `head-grin.png` | Head and hair only, no neck. Huge mischievous joyful grin with chunky teeth. Head fills the frame, chin at the bottom center. |
+| `head-scream.png` | Exactly the same head, size and position as the attached head. Mouth wide open screaming with joy, eyebrows raised. |
+| `head-pain.png` | Exactly the same head, size and position as the attached head. Eyes squeezed shut, gritted teeth, one small ivory plaster on the cheek. |
+| `head-focus.png` | Exactly the same head, size and position as the attached head. Eyebrows low, eyes looking up, tongue sticking out of the corner of the mouth. |
+| `torso.png` | Torso only, no head, no arms, no legs. Black sleeveless band t-shirt with a big bold ivory cartoon skull, studded belt at the bottom. Short stub of neck on top. |
+| `arm.png` | One single right arm hanging straight down, vertical, shoulder at the top center, closed fist at the bottom. Black t-shirt sleeve, studded black wristband. |
+| `leg.png` | One single leg, vertical, hip at the top center. Ripped black jeans, black and white high-top sneaker pointing slightly to the right. |
+
+Braccio e gamba sinistri si ottengono specchiando quelli destri. L'integrazione è un passo successivo: fino ad allora resta il personaggio attuale.

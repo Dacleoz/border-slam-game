@@ -4,22 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#110d0b">
-  <title>Mosh Pit • BORDER SLAM</title>
+  <title>BORDER SLAM • THE GAME</title>
   <link rel="icon" href="/skull.svg">
-  <link rel="prefetch" href="./stage.png" as="image">
+  <link rel="prefetch" href="./stage.webp" as="image">
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
   <main id="menu">
     <div class="brand"><img src="/skull.svg" alt="">Border Slam</div>
     <div id="intro">
-      <h1><img src="/title.png" alt="Mosh Pit" fetchpriority="high"></h1>
+      <h1><img src="/title.webp" alt="Mosh Pit" fetchpriority="high"></h1>
       <button class="primary" id="start"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 1 23 12 4 23Z"/></svg>Entra nel pit</button>
       <button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8.8 9a3.3 3.3 0 1 1 5 2.8c-1.6 1-1.8 1.4-1.8 2.6m0 3v.2"/></svg>Come si gioca</button>
     </div>
     <div class="track">
       <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M2 13v6M8 7v18M14 2v28M20 9v14M26 5v22M32 13v6"/></svg>
-      <span>Atlas Forgotten</span><i></i>Eyes of Noah
+      <span id="title"></span><i></i><span id="artist"></span>
     </div>
   </main>
 
@@ -36,39 +36,44 @@
     <div id="venue"></div>
     <header>
       <div id="points"><img src="/skull.svg" alt="Punti"><b id="score">0</b></div>
-      <div id="clock"><div><span>Atlas Forgotten</span><time>0:00</time></div><div class="bar"><div id="elapsed"></div></div></div>
+      <div id="clock"><div><span></span><time>0:00</time></div><div class="bar"><div id="elapsed"></div></div></div>
     </header>
+    <div id="hype" role="meter" aria-label="Carica del pubblico" aria-valuemin="0" aria-valuemax="100" data-level="0">
+      <div class="fill"></div><i></i><i></i>
+      <span id="mood">Freddo</span><div id="zones" aria-hidden="true"></div><b id="times">×1</b>
+    </div>
     <div id="signals">
       <div id="call"></div>
-      <div id="bonus" hidden>Breakdown ×2</div>
-      <div id="warning"></div>
+      <div id="tip"></div>
     </div>
-    <div id="tips"><div id="combo"></div><div id="tip"></div></div>
-    <div id="stick" role="group" aria-label="Joystick"><i></i></div>
+    <div id="shout" aria-live="polite"><b></b><span></span></div>
+    <div id="stick" role="group" aria-label="Joystick"><b></b><i></i></div>
     <button id="action">Poga</button>
   </section>
 
   <dialog id="guide">
     <button class="square close" aria-label="Chiudi" autofocus>×</button>
     <h2>Come si gioca</h2>
-    <p>Hai una canzone per fare più punti possibile.</p>
+    <p>Fai salire la <strong class="inline">Carica</strong> del pubblico e arriva al gran finale con il locale in fiamme.</p>
     <dl>
-      <dt>01</dt><dd><strong>Muoviti e poga</strong>Usa il joystick a sinistra e premi Poga per saltare. Ogni salto vale 10 punti.</dd>
-      <dt>02</dt><dd><strong>Conquista il palco</strong>Raggiungi il bordo al centro, premi Sali (+50) e poi Tuffati (+100).</dd>
-      <dt>03</dt><dd><strong>Fai crowd surfing</strong>Sterza verso le mani verdi. Ogni mezzo secondo in aria vale 20 punti.</dd>
+      <dt>01</dt><dd><strong>Poga a tempo</strong>Tocca Poga quando l’anello si chiude. Ogni pogo a tempo accende un settore del pubblico.</dd>
+      <dt>02</dt><dd><strong>Conquista il palco</strong>Con tutta la sala accesa il palco si apre: sali, tuffati e segui le mani fino in fondo.</dd>
+      <dt>03</dt><dd><strong>Rispondi al concerto</strong>Solo gli eventi e i salvataggi portano i punti a ×3. Chi rialzi da terra ti coprirà dai colpi.</dd>
     </dl>
-    <p class="special">Combo +100</p>
-    <p>Poga, sali, tuffati e segui le mani per 3 premi di surf. Hai 6 secondi dal pogo.</p>
-    <p class="special">Mic Grab +200</p>
-    <p>Durante il breakdown sali sul palco e vai a destra, vicino al cantante. Premi Mic Grab per urlare con lui, poi Tuffati! Il premio include il ×2. Il microfono torna nei due Coro, una volta per ritornello.</p>
-    <p><strong>Occhio al pit!</strong>Evita la birra (−20) e il mosher (−30). Dopo 3 secondi sul palco la security ti lancia nel pit (−50), anche se hai preso il microfono. Ogni colpo interrompe la combo.</p>
-    <p>Ai richiami della band hai 12 secondi per conquistare 100 punti extra: <strong>Circle pit</strong> (resta nel cerchio), <strong>Wall of death</strong> (aspetta ai lati, al via carica al centro), <strong>Coro</strong> e <strong>Accendini</strong> (stai fermo).</p>
-    <p class="special">Nel breakdown i premi raddoppiano!</p>
-    <small>Da tastiera usa WASD o le frecce, Spazio per l’azione ed Esc per la pausa.</small>
+    <p>Nel <strong class="inline">Circle pit</strong> ruota il joystick, nella <strong class="inline">Remata</strong> muovilo su e giù. Quando vedi una freccia, spingilo da quella parte.</p>
+    <p>Verde è dove andare. Rosso e birra sono da evitare.</p>
+    <small>Con cuffie Bluetooth regola la sincronia dal menu di pausa.</small>
   </dialog>
   <dialog id="break">
     <h2>In pausa</h2>
     <button class="primary" id="resume">Riprendi</button>
+    <div id="sync">
+      <span>Sincronia</span>
+      <button id="earlier" class="square" aria-label="Anticipa">−</button>
+      <output>0 ms</output>
+      <button id="later" class="square" aria-label="Ritarda">+</button>
+      <small>Se senti la musica in ritardo sull’anello, premi +.</small>
+    </div>
     <button class="back">Torna al menu</button>
   </dialog>
   <dialog id="loading">
@@ -80,13 +85,20 @@
   <dialog id="end">
     <img src="/skull.svg" alt="">
     <h2>Fine concerto</h2>
-    <p id="rank"></p><output aria-label="Punti"></output>
+    <p id="rank"></p><output id="final" aria-label="Punti"></output>
+    <dl id="report">
+      <div><dt>Eventi</dt><dd id="won"></dd></div>
+      <div><dt>A tempo</dt><dd id="precision"></dd></div>
+      <div><dt>Serie</dt><dd id="streak"></dd></div>
+    </dl>
+    <p id="advice"></p>
     <p id="best"></p>
     <p id="next"></p>
     <a class="primary" href="https://dacleoz.github.io/Crowdfunding/" target="_blank" rel="noopener noreferrer">Partecipa a BORDER SLAM</a>
     <button id="again">↻ &nbsp; Rigioca</button>
     <button class="back">Torna al menu</button>
   </dialog>
+  <div id="rotate"><img src="/skull.svg" alt=""><b>Gira il telefono</b><span>Il pit si gioca in verticale</span></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
