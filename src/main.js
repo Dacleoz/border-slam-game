@@ -1,4 +1,4 @@
-import { start, action, micLive, stageFree, SIDE } from './pit.js'
+import { start, action, activeEvent, micLive, stageFree, SIDE } from './pit.js'
 import { play as roundStep } from './challenges.js'
 import { gig, INTRO } from './director.js'
 import { pulse } from './beat.js'
@@ -114,7 +114,7 @@ function warning(risk) {
 function callText(p, time, short) {
   const { event } = p
   if (!event && p.gate) return short ? '' : 'Palco aperto!'
-  if (!event) return (short ? '' : 'Accendi la sala ') + litCount(p.zones) + '/6'
+  if (!event) return (short ? '' : 'Accendi la sala ') + litCount(p.zones) + '/' + p.zones.length
   if (event.done || event.lost) return (event.done ? '✓' : '✗') + (short ? '' : ' ' + event.title)
   const secs = Math.max(0, Math.ceil((event.go ?? event.to) - time)) + 's'
   if (event.id === 'wall') return (short ? '' : 'VIA fra ') + secs
@@ -148,6 +148,8 @@ function surpriseTip(p) {
 }
 
 const spins = { 1: 'Ruota l’analogico ↻', [-1]: 'Al contrario ↺' }
+const directions = ['up', 'right', 'down', 'left']
+const cheers = { wall: 'SLAM!', circle: 'SLAM!', rowing: 'Terra!' }
 function rowingTip({ ring }) {
   if (ring.down) return 'Ti ripescano!'
   return { sit: 'Tutti seduti!', row: 'Giù e su a tempo', wave: 'Onda! Segui la freccia', sprint: 'Più veloce: su e giù!', bump: 'In piedi sul battito!' }[ring.phase]
@@ -162,24 +164,24 @@ function circleTip({ ring }) {
 
 // Il gesto da fare compare anche attorno al joystick.
 function stickCue({ ring, event }) {
-  if (!ring || ring.down) return ''
-  if (event.id === 'rowing') return ['sit', 'bump'].includes(ring.phase) ? '' : ring.phase === 'wave'
-    ? ['up', 'right', 'down', 'left'][event.moves[ring.next - 4]] ?? 'row' : 'row'
-  if (ring.phase === 'shove') return ['up', 'right', 'down', 'left'][event.moves[ring.next]] ?? ''
-  return ring.phase === 'bump' ? '' : ring.way > 0 ? 'cw' : 'ccw'
+  if (!ring || ring.down || ring.phase === 'bump' || ring.phase === 'sit') return ''
+  if (ring.phase === 'wave') return directions[event.moves[ring.next - 4]] ?? 'row'
+  if (ring.phase === 'shove') return directions[event.moves[ring.next]] ?? ''
+  if (event.id === 'rowing') return 'row'
+  return ring.way > 0 ? 'cw' : 'ccw'
 }
 
 function tip(p, time, label) {
   if (p.mode === 'circle') return circleTip(p)
   if (p.mode === 'rowing') return rowingTip(p)
-  const event = p.event && !p.event.done && !p.event.lost ? p.event.id : ''
+  const event = activeEvent(p)
   if (time < INTRO && p.mode === 'pit' && !p.gate) return lesson(p)
   if (event === 'wall' && p.mode === 'pit') return wallTip(p)
   if (event === 'lighters' && p.event.lit) return 'Resta fermo…'
   if (p.mode === 'surf' || p.mode === 'dive') return 'Segui le mani verdi!'
   if (p.mode === 'stage' && micLive(p) && label !== 'Mic Grab') return 'Microfono →'
   if (p.mode !== 'pit') return ''
-  const climb = stageFree(p) && ['', 'Spallata'].includes(label) && (!event || ['chorus','dive','surf'].includes(event))
+  const climb = stageFree(p) && ['', 'Spallata'].includes(label)
   return surpriseTip(p) || (climb ? stageTip(p) : '')
 }
 
@@ -198,7 +200,7 @@ function news(p, time, period) {
   }
   if (outcome && outcome.time !== seen.outcome) {
     seen.outcome = outcome.time
-    if (outcome.won) shout(['wall', 'circle', 'rowing'].includes(outcome.id) ? outcome.id === 'rowing' ? 'Terra!' : 'SLAM!' : 'Grande!', '+' + p.prize + ' · la Carica sale', 'won')
+    if (outcome.won) shout(cheers[outcome.id] ?? 'Grande!', '+' + p.prize + ' · la Carica sale', 'won')
     else shout('Mancato!', 'La Carica scende', 'lost')
   } else if (mood > seen.mood && time - (seen.moods[mood] ?? -99) > 15) {
     // Intorno a una soglia la Carica oscilla: l'annuncio non va ripetuto di continuo.
