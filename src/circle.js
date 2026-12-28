@@ -1,12 +1,11 @@
-import { nextBeat, pulse } from './beat.js'
-import { LAST, LOOSE, GRACE, worth, ease, entry, fall, keepUp, aim, finish, settle } from './gesture.js'
+import { LAST, BUMP, GRACE, worth, ease, entry, fall, keepUp, aim, recover, approach, eventClock, settle } from './gesture.js'
 
 // Circle pit in 16 battiti: corsa, spinte, sprint e spallata finale. Si corre ruotando l'analogico.
 export const oval = { x: .5, y: .5, rx: .33, ry: .235 }
-const RUN = 1, SHOVES = 5, SPRINT = 8.5, BUMP = 15
+const RUN = 1, SHOVES = 5, SPRINT = 8.5
 const TURN = 2 * Math.PI
 // Quota di ogni parte. Il totale è 165, per riuscire bastano 100.
-const share = { run: 40, shove: 50, sprint: 50, bump: 25 }
+const share = { run: 40, shove: 50, sprint: 50 }
 
 // Tre frecce di fila nel cerchio difficile, una ogni due battiti in quello facile.
 export const shoveBeats = ({ moves }) => moves.length > 2 ? [6, 7, 8] : [6, 8]
@@ -27,7 +26,7 @@ export function lap(event, n) {
   return sum * TURN / 7
 }
 
-export const beatIn = (event, beats, time) => pulse(beats, time).at - nextBeat(beats, event.from)
+export const beatIn = (event, beats, time) => eventClock(event, beats, time).n
 export const spot = a => ({ x: oval.x + oval.rx * Math.cos(a), y: oval.y + oval.ry * Math.sin(a) })
 const wrap = a => a - TURN * Math.round(a / TURN)
 
@@ -64,28 +63,24 @@ function push(ring, event, n, input, clock) {
 
 // Quando si è a terra il gruppo prosegue. Una volta in piedi si recupera il distacco.
 function follow(p, ring, n, step, dt) {
-  const way = heading(p.event, n), moved = lap(p.event, n) - lap(p.event, n - step)
-  if (ring.down) ring.slip += moved
+  const way = ring.way, angle = lap(p.event, n)
+  if (ring.down) ring.slip += angle - lap(p.event, n - step)
   else ring.slip = ease(ring.slip, ['run', 'sprint'].includes(ring.phase) ? .4 * (1 - ring.pace) * way : 0, dt, .4)
-  const to = spot(ring.base + lap(p.event, n) - ring.slip), k = Math.min(1, n - ring.enter)
-  return { x: ring.from.x + (to.x - ring.from.x) * k, y: ring.from.y + (to.y - ring.from.y) * k }
+  return approach(ring, spot(ring.base + angle - ring.slip), 1)
 }
 
 export function circle(p, input, beats) {
-  const { event } = p, { time, dt = 0 } = input, first = nextBeat(beats, event.from)
-  const n = beatIn(event, beats, time), { period } = pulse(beats, time), step = dt / period
-  const ring = { ...(p.ring ?? join(p, n)), n }, clock = i => beats[first + i]
+  const { event } = p, { time, dt = 0 } = input
+  const { n, period, timeOf } = eventClock(event, beats, time), step = dt / period
+  const ring = { ...(p.ring ?? join(p, n)), n }
   const part = phase(n), way = heading(event, n)
-  const gap = time - clock(LAST)
-  let move, over
+  let move
   if (ring.way && ring.way !== way) Object.assign(ring, { spin: 0, slow: 0, calm: Math.max(ring.calm, n + GRACE) })
-  if (ring.down && n >= ring.down) Object.assign(ring, { down: undefined, spin: .3 })
   Object.assign(ring, { phase: part, way })
-  if (!ring.down) rotate(ring, input, period, way)
-  // Le spinte arrivate mentre si è a terra sono perse, senza un'altra caduta.
-  else while (shoveBeats(event)[ring.next] + LOOSE / period < n) { ring.next++; ring.hits = [...ring.hits, 0] }
-  if (part === 'bump') ({ over, move } = finish(ring, n, input.act, gap, share.bump))
-  else if (!ring.down) move = push(ring, event, n, input, clock) ?? (part === 'shove' ? undefined : run(ring, n, step, part))
-  const next = settle(p, ring, follow(p, ring, n, step, dt), move, over)
-  return move?.name === 'bump' ? { ...next, slam: time } : next
+  recover(ring, shoveBeats(event), period, .3)
+  if (!ring.down) {
+    rotate(ring, input, period, way)
+    if (part !== 'bump') move = push(ring, event, n, input, timeOf) ?? (part === 'shove' ? undefined : run(ring, n, step, part))
+  }
+  return settle(p, ring, follow(p, ring, n, step, dt), move, input, timeOf(LAST))
 }
