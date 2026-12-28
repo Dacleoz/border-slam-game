@@ -1,10 +1,11 @@
 import Phaser from 'phaser'
-import { paintFans, paintFloor, HERO, LIGHTER, BORED, RUN, PUSH, ROW, lighterTip } from './art.js'
+import { paintFans, paintFloor, HERO, LIGHTER, BORED, RUN, PUSH, lighterTip } from './art.js'
 import { zoneOf, centre, LIT } from './zones.js'
-import { action, hands, micEdge, micLive, stageFree, SIDE } from './pit.js'
-import { oval, spot, lap, beatIn, shoveBeats } from './circle.js'
+import { action, hands, micEdge, micLive, open, stageFree, SIDE } from './pit.js'
+import { oval, spot, lap, shoveBeats } from './circle.js'
 import { seat, strokes, strokeBeats } from './rowing.js'
-import { arrows } from './gesture.js'
+import { arrows, DOWN, LAST } from './gesture.js'
+import { formation, heave, boatTilt, oarFrame } from './formations.js'
 import { spill, reach, under, HELP } from './surprises.js'
 import { level } from './hype.js'
 import { effects, feel } from './effects.js'
@@ -18,18 +19,6 @@ const TURN = 2 * Math.PI
 const heats = [0x8b7488, 0x9c7480, 0xb27a72, 0xd08c74, 0xf6ab80]
 const heatTint = heat => heats[Math.min(4,Math.round(heat*4))]
 const shadow = 0x3d2c3c
-const active = (e,id) => e?.id===id && !e.done && !e.lost
-// Il gruppo del Circle pit: branchi irregolari con dei vuoti in mezzo. a è la distanza dal giocatore lungo l'ovale.
-const herd = [3,4,2,5,3,5].flatMap((count,cluster) => Array.from({length:count},(_,rank) => ({cluster,rank,last:count-1})))
-  .map((m,i) => ({...m, a:.34+i*.17+m.cluster*.38, lane:[1.04,.84,1.17,.93,1.1][(i*3+m.cluster)%5]}))
-
-// I posti sulla nave, dalla prua verso il palco alla poppa. Il giocatore è al centro della terza fila.
-const benches = [[-.5,.5],[-1.5,-.5,.5,1.5],[-2,-1,1,2],[-1.5,-.5,.5,1.5],[-1.5,-.5,.5,1.5],[-1.5,-.5,.5,1.5]]
-  .flatMap((row,r) => row.map(u => ({u,r,x:seat.x+u*.155,y:seat.y+(r-2)*.128})))
-// Corpo in avanti (-1) o tirato indietro (1). I colpi cadono sui battiti, nello sprint raddoppiano.
-const heave = n => n<1.5 || n>15.4 ? 0 : n<11 ? -Math.cos(Math.PI*n)*(n>6.5 && n<10.5 ? .35 : 1) : Math.cos(TURN*(n-11))
-// Inclinazione della nave sulle onde, verso il lato della freccia.
-const list = (e,n) => strokeBeats.slice(4).reduce((sum,b,i) => sum+arrows[e.moves[i]][0]*Math.exp(-(((n-b)/.5)**2)),0)
 
 export function concert(parent, tick) {
   return new Promise((ready, fail) => {
@@ -202,14 +191,16 @@ export function concert(parent, tick) {
           guest.setDisplaySize(size,size)
         }
 
-        function rituals(p,t) {
+        function rituals(p,t,group) {
           const e=p.event
           if (p.ring) prompts(p,p.ring)
-          if (e?.id==='circle') track(e,t)
-          if (e?.id==='rowing') sea(e,t,p)
+          if (e?.id==='circle') track(e,t,group.angle)
           captain.setVisible(e?.id==='rowing')
-          if (captain.visible) steer(e,t)
-          if (active(e,'wall') && p.mode!=='charge') sides(p,t)
+          if (captain.visible) {
+            sea(e,t,p,group)
+            steer(e,t,group)
+          }
+          if (open(p,'wall') && p.mode!=='charge') sides(p,t)
           glow.clear()
           if (e?.id==='lighters') {
             const dark=unit(Math.min(t-e.from,e.to-t)/1.5)
@@ -221,11 +212,11 @@ export function concert(parent, tick) {
 
         // Pista consumata dalla corsa, con scie che girano insieme al gruppo.
         let base=Math.PI/2, puff=0
-        function track(e,t) {
-          const n=beatIn(e,gig.beats,t), k=fade(e,t), foot=size*.42
+        function track(e,t,angle) {
+          const k=fade(e,t), foot=size*.42
           fx.lineStyle(size*.75,0x0b0810,.4*k).strokeEllipse(X(oval.x),Y(oval.y)+foot,width*oval.rx*2,height*oval.ry*2)
           for (let i=0;i<9;i++) {
-            const a=base+lap(e,n)*1.15+i*.7, far=[.8,1.2,1][i%3]
+            const a=base+angle*1.15+i*.7, far=[.8,1.2,1][i%3]
             fx.lineStyle(3,0xffd9a8,.38*k).beginPath()
             for (let s=0;s<=5;s++) {
               const q=spot(a+s*.06), x=X(.5+(q.x-.5)*far), y=Y(oval.y+(q.y-oval.y)*far)+foot
@@ -244,8 +235,8 @@ export function concert(parent, tick) {
 
         // Mare, schiuma che scorre e scafo con la prua verso il palco.
         let foam=0, dip=0
-        function sea(e,t,p) {
-          const n=beatIn(e,gig.beats,t), k=fade(e,t), tilt=list(e,n), power=n>11 && n<15.4 ? 1.9 : 1
+        function sea(e,t,p,{n,tilt}) {
+          const k=fade(e,t), power=n>11 && n<15.4 ? 1.9 : 1
           fx.fillStyle(0x0c4a58,.72*k).fillRect(0,top,w,h-top)
           foam+=power*Math.max(.25,heave(n))*size*.05
           for (let i=0;i<13;i++) {
@@ -276,8 +267,8 @@ export function concert(parent, tick) {
         }
 
         // Il capitano a prua dà il tempo con le braccia.
-        function steer(e,t) {
-          const n=beatIn(e,gig.beats,t), k=fade(e,t), tilt=list(e,n), up=heave(n)<0 || n>15
+        function steer(e,t,{n,tilt}) {
+          const k=fade(e,t), up=heave(n)<0 || n>15
           captain.setFrame(up ? 3 : BORED).setDisplaySize(size*.98,size*.98).setAlpha(k)
             .setPosition(X(.5+tilt*.09),Y(.085)-Math.max(0,-heave(n))*size*.14).setAngle(tilt*17)
         }
@@ -310,7 +301,7 @@ export function concert(parent, tick) {
             arrow(ax,ay,dir,size*.72,lime,1)
             contact.lineStyle(5,0xffefd7,1).strokeCircle(ax,ay,size*(.5+.42*Math.max(0,left)))
           }
-          if (r.phase==='bump') contact.lineStyle(6,lime,1).strokeCircle(x,y,size*(.62+Math.max(0,16-r.n)*.9))
+          if (r.phase==='bump') contact.lineStyle(6,lime,1).strokeCircle(x,y,size*(.62+Math.max(0,LAST-r.n)*.9))
         }
 
         // Le due zone da cui caricare. Quella scelta si accende.
@@ -415,35 +406,10 @@ export function concert(parent, tick) {
         const fade = (e,t) => unit(Math.min(t-e.from,(e.to-t)*2))
         const split = (e,t) => e?.id!=='wall' ? 0 : fade(e,t)*(1-2*unit((t-e.go)/.4)**2)
 
-        // Un corridore del cerchio. A turno chi sta dietro a un branco spinge e chi è davanti sbanda.
-        function racer(e,t,slot,ring) {
-          const m=herd[slot], n=beatIn(e,gig.beats,t), way=ring?.way ?? (e.twist && n>=8.5 ? -1 : 1), b=Math.floor(n)
-          const shove=(b+m.cluster*2)%3===0 ? wave((n-b)*Math.PI) : 0
-          const rear=m.rank===(way>0 ? 0 : m.last), side=m.rank%2 ? 1 : -1
-          // Sul battito delle frecce i vicini si buttano addosso al giocatore.
-          const near=(m.a+Math.PI)%TURN-Math.PI, close=Math.abs(near)<.75
-          const hit=close ? Math.max(0,...shoveBeats(e).map(s => 1-Math.abs(n-s)/.45)) : 0
-          const a=base+lap(e,n)+m.a+way*shove*(rear ? .07 : .13)-Math.sign(near)*hit*.16
-          const q=spot(a), r=m.lane+(rear ? 0 : side*.12*shove), dx=-wave(a)*way
-          const stride=Math.floor(Math.abs(lap(e,n))*7+slot*1.7)%4
-          return {x:.5+(q.x-.5)*r, y:oval.y+(q.y-oval.y)*r, flip:hit ? near*wave(a)<0 : dx<0, grow:1+.16*(q.y-oval.y)/oval.ry,
-            hop:Math.abs(wave(Math.abs(lap(e,n))*11+slot))*.07, frame:hit>.2 || (rear && shove>.25) ? PUSH : RUN+stride,
-            angle:dx*13-Math.cos(a)*9+(rear ? 0 : side*17*shove)}
-        }
-
-        // Un rematore: la tirata parte dalla prua e arriva a poppa, sulle onde tutti si piegano insieme.
-        function rower(e,t,slot) {
-          const {u,r,x,y}=benches[slot], n=beatIn(e,gig.beats,t), late=r*.05, L=heave(n-late), tilt=list(e,n-late)
-          return {x:x+tilt*.05-(y-.5)*tilt*.1, y:y+L*.022+(x-.5)*tilt*.22, flip:u>0, grow:.8+r*.02, hop:0,
-            frame:oar(L,heave(n-late-.08)), angle:tilt*17+wave(n*Math.PI+slot)*2, bend:1-L*.06}
-        }
-        const oar = (L,before) => ROW+(L<-.45 ? 0 : L>.45 ? 2 : L>before ? 1 : 3)
-
         // Posizione nel pit durante gli eventi: cerchio, nave o due muri che si scontrano.
-        function runner(e,t,{slot,x},ring) {
+        function runner(e,t,{slot,x},group) {
           if (slot===undefined) return
-          if (e?.id==='circle') return racer(e,t,slot,ring)
-          if (e?.id==='rowing') return rower(e,t,slot)
+          if (group) return group.member(slot)
           if (e?.id==='wall') {
             const side=Math.sign(x-X(.5)) || 1
             return {x:.5+side*(.05+.33*Math.max(0,split(e,t))+.02*wave(t*7+slot)), y:.12+.78*(slot*5%PACK)/PACK}
@@ -458,11 +424,10 @@ export function concert(parent, tick) {
           f.angle=360*a*(slot%2 ? 1 : -1)
         }
 
-        function audience(t, x, y, pulse, jumping, p, step) {
+        function audience(t, x, y, pulse, jumping, p, step, group) {
           const e = p.event
           const blast = t-(p.slam ?? -9)
           const gap = split(e,t)*size*.8, lit = e?.id==='lighters', rim = e?.id==='circle' ? fade(e,t) : 0
-          if (p.mode==='circle') base=p.ring.base
           const waves = e?.id==='rowing' ? fade(e,t) : 0, leap=unit((t-(p.leap ?? -9))/.55)
           aisle += ((p.gate && p.mode!=='surf' ? 1 : 0)-aisle)*.08
           for(const f of crowd.getChildren()) {
@@ -475,9 +440,9 @@ export function concert(parent, tick) {
             const push=Math.max(0,size*(.67+jumping*.45)-dist)
             const beat=step*TURN+phase%1*.6, raised=lit && t-e.from>lag
             // Salto a mezza sinusoide con pausa a terra, schiacciato all'atterraggio.
-            const jumper=kind==='jump' || hot
-            const hop=raised || bored || !jumper ? 0 : Math.max(0,wave(beat))
-            const land=jumper && !raised && !bored ? Math.max(0,-wave(beat))**4 : 0
+            const jumper=(kind==='jump' || hot) && !raised && !bored
+            const hop=jumper ? Math.max(0,wave(beat)) : 0
+            const land=jumper ? Math.max(0,-wave(beat))**4 : 0
             const swing=raised ? 9*wave(t*1.7+ox/w*2) : bored ? 1.5*wave(t+phase) : kind==='bang' && !hot ? wave(beat*2)*(pulse/size)*50 : 5*wave(t*2+phase)
             f.setFrame(raised ? LIGHTER : bored && !lit ? BORED : hot ? 3 : frame)
               .setTint(dark ? shadow : lit ? 0x6d4650 : heatTint(heat)).setDisplaySize(wide*(1+land*.08),s*(1+hop*.06-land*.1))
@@ -493,7 +458,7 @@ export function concert(parent, tick) {
               if (waves>.5) f.setTint(dark ? 0x173c48 : 0x5fa9ae)
             }
             if (rim && slot===undefined) f.setPosition(f.x+(X(.5)-f.x)*.07*rim*Math.max(0,wave(beat)),f.y+(Y(.5)-f.y)*.05*rim*Math.max(0,wave(beat)))
-            const run=runner(e,t,f.home,p.ring), k=run ? fade(e,t) : 0
+            const run=runner(e,t,f.home,group), k=run ? fade(e,t) : 0
             if (k) {
               f.setPosition(f.x+(X(run.x)-f.x)*k,f.y+(Y(run.y)-f.y)*k)
               if (run.frame) {
@@ -693,7 +658,7 @@ export function concert(parent, tick) {
           facing=k ? Math.sign(brace.dir[0]) || facing : dx<0 ? -1 : 1
           player.setDisplaySize(big,big).setFlipX(facing<0)
           if (r.down) {
-            const u=unit(1-(r.down-r.n)/1.6), up=unit((u-.45)/.5), lying=unit(u*6)*(1-up)
+            const u=unit(1-(r.down-r.n)/DOWN), up=unit((u-.45)/.5), lying=unit(u*6)*(1-up)
             player.setFrame(8).setPosition(x,y+size*.32*lying).setAngle(facing*-92*lying)
             for (const [f,side,id] of [[guest,-1,4],[flyer,1,2]]) {
               f.setVisible(true).setTexture('fan'+id,PUSH).setFlipX(side>0).setDisplaySize(size,size)
@@ -710,17 +675,17 @@ export function concert(parent, tick) {
         // Il protagonista sulla nave segue l'analogico: se sbaglia il tempo si vede. In mare lo ripescano in due.
         let lean=0
         function rows({x,y},p,t) {
-          const r=p.ring, big=size*BIG, tilt=list(p.event,r.n)
+          const r=p.ring, big=size*BIG, tilt=boatTilt(p.event,r.n)
           lean+=((r.phase==='sit' || r.down ? 0 : r.side ?? 0)-lean)*.3
           if (r.down) {
-            const u=unit(1-(r.down-r.n)/1.6), away=unit(u*5)*(1-unit((u-.55)/.4)), sea=x+width*.4*away
+            const u=unit(1-(r.down-r.n)/DOWN), away=unit(u*5)*(1-unit((u-.55)/.4)), sea=x+width*.4*away
             player.setFrame(8).setFlipX(false).setDisplaySize(big,big).setAngle(70*away)
               .setPosition(sea,y+size*.2*away-wave(away*Math.PI)*size*.4)
             if (Math.random()<.4*away) fxs.spray(sea,y+size*.5,5)
             for (const [f,v,id] of [[guest,-1,4],[flyer,1,2]]) f.setVisible(away>.1).setTexture('fan'+id,PUSH).setFlipX(false)
               .setDisplaySize(size*.95,size*.95).setAngle(12).setPosition(sea-size*.95,y+v*size*.38)
           } else {
-            player.setFrame(r.n<.8 ? 0 : oar(lean,0)).setFlipX(false).setDisplaySize(big,big*(1-lean*.06)).setAngle(tilt*17)
+            player.setFrame(r.n<.8 ? 0 : oarFrame(lean,0)).setFlipX(false).setDisplaySize(big,big*(1-lean*.06)).setAngle(tilt*17)
               .setPosition(x+tilt*width*.05,y+lean*size*.13)
           }
           marker.setPosition(player.x,player.y-size*.8+wave(t*5)*3)
@@ -866,21 +831,22 @@ export function concert(parent, tick) {
           puff=foam=dip=lean=aisle=0
         }
 
-        let gig, aisle=0
+        let aisle=0
         this.update = (_,ms) => {
           const {p,time:t,walking,beat,over,idle,show}=tick(Math.min(ms/1000,.05),height/width)
           if (idle) return
-          gig=show
           const mood = level(p.hype), pos = pose(p,t)
           if (fxs.isFrozen() && !p.move && p.loss == null) return
           if (t<lastT) restart()
           lastT=t
           lights(t,mood,beat)
           floorHeat(p)
-          audience(t,pos.x,pos.y,size*[.13,.22,.36][mood],pos.jumping,p,beat.at)
+          if (p.mode==='circle') base=p.ring.base
+          const group=formation(p,show.beats,t,base)
+          audience(t,pos.x,pos.y,size*[.13,.22,.36][mood],pos.jumping,p,beat.at,group)
           guide(p,t)
           threats(p,t)
-          rituals(p,t)
+          rituals(p,t,group)
           followers(p,pos,walking,t,beat.at)
           ground(pos)
           rhythm(p,pos,beat)
