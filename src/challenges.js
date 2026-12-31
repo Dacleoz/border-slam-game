@@ -1,4 +1,4 @@
-import { step, open, aloft } from './pit.js'
+import { step, activeEvent, open, aloft } from './pit.js'
 import { judge, nextBeat, GOOD } from './beat.js'
 import { circle } from './circle.js'
 import { rowing } from './rowing.js'
@@ -84,22 +84,24 @@ function advance(p, input, show) {
     if (input.time < p.reaction.start + p.reaction.duration) return { ...p, move: undefined }
     p = { ...p, mode: 'pit', reaction: undefined, last: 0 }
   }
-  for (const id in shared) {
-    if (p.mode === id || (p.mode === 'pit' && open(p, id))) return shared[id](p, input, show.beats)
-  }
-  return step(p, input)
+  const group = shared[p.mode === 'pit' ? activeEvent(p) : p.mode]
+  return group ? group(p, input, show.beats) : step(p, input)
 }
 
 function statsAfter({ stats }, move, ended, done) {
   const next = { ...stats, ignored: stats.ignored + Number(done.includes('ignored')) }
-  if (move?.name === 'miss') next.miss++
-  if (['miss', 'fall', 'clash'].includes(move?.name)) next.streak = 0
-  if (['pogo', 'help', 'shove', 'bump'].includes(move?.name)) {
+  const name = move?.name
+  if (name === 'miss') next.miss++
+  if (['miss', 'fall', 'clash'].includes(name)) next.streak = 0
+  if (['pogo', 'help', 'shove', 'bump'].includes(name)) {
     next[move.grade === 2 ? 'perfect' : 'good']++
     next.streak++
     next.best = Math.max(next.best, next.streak)
   }
-  if (ended) next[ended.won ? 'won' : 'lost'] = [...next[ended.won ? 'won' : 'lost'], ended.id]
+  if (ended) {
+    const result = ended.won ? 'won' : 'lost'
+    next[result] = [...stats[result], ended.id]
+  }
   return next
 }
 
@@ -113,19 +115,33 @@ function outcome(before, next, time) {
 
 // Ogni pogo a tempo accende un settore, sala accesa vuol dire palco aperto. Il giro sulle mani la spegne.
 function crowd(p, next, { time, deed, won }) {
-  const { move } = next, landed = p.mode === 'surf' && next.mode !== 'surf'
-  if (landed) {
+  if (p.mode === 'surf' && next.mode !== 'surf') {
     if (p.gate) Object.assign(next, { gate: false, zones: cold() })
     return next.y >= 1 && 'ride'
   }
   if (p.gate || next.gate) return
-  const step = ['catch', 'rescue'].includes(deed) ? 2 : p.mode !== 'pit' ? 0
-    : move?.name === 'pogo' ? move.grade / 2 : move?.name === 'miss' && time >= INTRO ? -1 : 0
-  if (step) next.zones = light(p.zones, next, step)
   if (won === 'pogo') next.zones = p.zones.map(() => 1)
+  else {
+    const amount = zoneChange(p.mode, next.move, deed, time)
+    if (amount) next.zones = light(p.zones, next, amount)
+  }
   if (!allLit(next.zones)) return
   next.gate = true
   return 'gate'
+}
+
+function zoneChange(mode, move, deed, time) {
+  if (deed === 'catch' || deed === 'rescue') return 2
+  if (mode !== 'pit') return 0
+  if (move?.name === 'pogo') return move.grade / 2
+  return move?.name === 'miss' && time >= INTRO ? -1 : 0
+}
+
+function wallImpact(next, time) {
+  if (open(next, 'wall') && next.mode !== 'charge' && time > next.event.go + GOOD) {
+    next.event = { ...next.event, lost: true }
+    if (next.mode === 'pit') impact(next, time, { kind: 'wall', cost: 50, dir: next.x < .5 ? -1 : 1 })
+  }
 }
 
 // Solo pogo e palco aperto: niente eventi, salvataggi o surf in questo fotogramma.
@@ -135,25 +151,22 @@ const tame = (next, ended, done) => !ended?.won && done.every(d => d === 'gate')
 // input: { time, dt, x, y, act, held, aspect }. show: { beats, plan, surprises } preparato da director.gig.
 export function play(p, input, show) {
   const { time, dt = 0 } = input
-  const next = { ...advance(p, { ...input, beat: input.act ? judge(show.beats, time) : undefined }, show) }
+  const next = advance(p, { ...input, beat: input.act ? judge(show.beats, time) : undefined }, show)
+  const multiplier = level(p.hype) + 1
   next.event = eventAfter(next, input, show)
   next.loss = null
-  next.gain = next.move ? worth(next.move) * (level(p.hype) + 1) : 0
-  const wall = next.event?.id === 'wall' && !next.event.done && !next.event.lost && next.mode !== 'charge'
-  if (wall && time > next.event.go + GOOD) {
-    next.event = { ...next.event, lost: true }
-    if (next.mode === 'pit') impact(next, time, { kind: 'wall', cost: 50, dir: next.x < .5 ? -1 : 1 })
-  }
+  next.gain = next.move ? worth(next.move) * multiplier : 0
+  wallImpact(next, time)
   const crushed = next.loss !== null
   const ended = outcome(p.event, next, time)
   if (ended) next.outcome = ended
   // Ogni caduta in un evento di gruppo toglie un quarto del premio, fino alla metà.
   const clean = Math.max(.5, 1 - .25 * (next.event?.falls ?? 0))
-  next.prize = ended?.won ? Math.round(EVENT * (level(p.hype) + 1) * clean) : 0
+  next.prize = ended?.won ? Math.round(EVENT * multiplier * clean) : 0
   const { surprise, deed } = surpriseAfter(next, input, show)
   next.surprise = surprise
   const done = [deed, crowd(p, next, { time, deed, won: ended?.won && ended.id })].filter(Boolean)
-  next.deeds = done.map(name => ({ name, gain: deeds[name].points * (level(p.hype) + 1) }))
+  next.deeds = done.map(name => ({ name, gain: deeds[name].points * multiplier }))
   if (deed === 'rescue') next.crew = Math.min(3, next.crew + 1)
   next.score += next.gain + next.prize + next.deeds.reduce((sum, d) => sum + d.gain, 0)
   next.risk = danger(next, time)

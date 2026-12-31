@@ -15,7 +15,6 @@
     <div id="intro">
       <h1><img src="/title.webp" alt="Mosh Pit" fetchpriority="high"></h1>
       <button class="primary" id="start"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 1 23 12 4 23Z"/></svg>Entra nel pit</button>
-      <button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8.8 9a3.3 3.3 0 1 1 5 2.8c-1.6 1-1.8 1.4-1.8 2.6m0 3v.2"/></svg>Come si gioca</button>
     </div>
     <div class="track">
       <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M2 13v6M8 7v18M14 2v28M20 9v14M26 5v22M32 13v6"/></svg>
@@ -47,22 +46,21 @@
       <div id="tip"></div>
     </div>
     <div id="shout" aria-live="polite"><b></b><span></span></div>
-    <div id="stick" role="group" aria-label="Joystick"><b></b><i></i></div>
+    <div id="stick" class="stick" role="group" aria-label="Joystick"><b></b><i></i></div>
     <button id="action">Poga</button>
   </section>
 
   <dialog id="guide">
-    <button class="square close" aria-label="Chiudi" autofocus>×</button>
-    <h2>Come si gioca</h2>
-    <p>Fai salire la <strong class="inline">Carica</strong> del pubblico e arriva al gran finale con il locale in fiamme.</p>
-    <dl>
-      <dt>01</dt><dd><strong>Poga a tempo</strong>Tocca Poga quando l’anello si chiude. Ogni pogo a tempo accende un settore del pubblico.</dd>
-      <dt>02</dt><dd><strong>Conquista il palco</strong>Con tutta la sala accesa il palco si apre: sali, tuffati e segui le mani fino in fondo.</dd>
-      <dt>03</dt><dd><strong>Rispondi al concerto</strong>Solo gli eventi e i salvataggi portano i punti a ×3. Chi rialzi da terra ti coprirà dai colpi.</dd>
-    </dl>
-    <p>Nel <strong class="inline">Circle pit</strong> ruota il joystick, nella <strong class="inline">Remata</strong> muovilo su e giù. Quando vedi una freccia, spingilo da quella parte.</p>
-    <p>Verde è dove andare. Rosso e birra sono da evitare.</p>
-    <small>Con cuffie Bluetooth regola la sincronia dal menu di pausa.</small>
+    <div id="slides">
+      <section><img src="/guide/pogo.webp" alt=""><h2>Poga a tempo</h2><p>Tocca Poga quando l’anello si chiude. Così accendi la sala.</p></section>
+      <section><img src="/guide/stage.webp" alt=""><div class="stick" data-cue="up"><i></i></div><h2>Prendi il palco</h2><p>Sala accesa? Sali, tuffati e segui le mani verdi.</p></section>
+      <section><img src="/guide/circle.webp" alt=""><div class="stick" data-cue="cw"><i></i></div><h2>Circle pit</h2><p>Ruota il joystick. Se vedi una freccia, spingi da quella parte.</p></section>
+      <section><img src="/guide/rowing.webp" alt=""><div class="stick" data-cue="row"><i></i></div><h2>Remata</h2><p>Muovi il joystick giù e su a tempo. Nelle onde segui la freccia.</p></section>
+      <section><img src="/guide/wall.webp" alt=""><div class="stick" data-cue="left"><i></i></div><h2>Wall of death</h2><p>Corri a un lato, tieni premuto Carica e rilascia sul VIA!</p></section>
+      <section><img src="/guide/risks.webp" alt=""><h2>Occhio!</h2><p>Evita birra e mosher. Aiuta chi cade: ti coprirà dai colpi.</p></section>
+    </div>
+    <button class="primary" id="go" autofocus>Avanti</button>
+    <button id="skip">Salta</button>
   </dialog>
   <dialog id="break">
     <h2>In pausa</h2>

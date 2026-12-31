@@ -66,7 +66,7 @@ const rules = { beer, mosher, surfer, fallen }
 // Birra e mosher saltano il turno se non è il momento. Chi va aiutato aspetta, anche fino alla pausa dopo:
 // accende la sala, quindi arriva con il palco ancora chiuso e se c'è il tempo di rialzarlo prima dell'evento.
 const HELPABLE = 6
-const helpable = ({ kind }) => ['surfer', 'fallen'].includes(kind)
+export const helpable = surprise => surprise?.kind === 'surfer' || surprise?.kind === 'fallen'
 function due(p, time, { surprises = [], plan }) {
   const next = plan.find(e => e.from > (p.served ?? -1))
   const calm = !p.event && !p.gate && !(next && time + HELPABLE > next.from)
@@ -79,11 +79,11 @@ export function surpriseAfter(p, input, show) {
   const { time } = input, { event } = p
   let { surprise } = p
   // Sul palco e sulle mani si pensa solo al tuffo: nel pit non arriva e non resta niente.
-  if (aloft(p)) return {}
+  if (aloft(p) || event?.calm) return {}
   // L'inizio di un evento cancella ciò che era in corso, senza penalità.
-  if (surprise && (event?.calm || (event && ['surfer', 'fallen'].includes(surprise.kind)))) surprise = undefined
+  if (event && helpable(surprise)) surprise = undefined
   if (!surprise) {
-    if (p.mode !== 'pit' || event?.calm) return {}
+    if (p.mode !== 'pit') return {}
     const slot = due(p, time, show)
     if (!slot) return {}
     p[helpable(slot) ? 'helped' : 'met'] = slot.from

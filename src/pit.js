@@ -1,7 +1,7 @@
 import { gradeOf } from './beat.js'
 import { START } from './hype.js'
 import { cold } from './zones.js'
-import { under } from './surprises.js'
+import { under, helpable } from './surprises.js'
 
 // Coordinate relative al pavimento. Il palco è sul bordo y = 0.
 export const start = () => ({
@@ -17,31 +17,31 @@ export const micEdge = .6
 const PAUSE = .38 // evita che un doppio tocco faccia salire e tuffare insieme
 export const SIDE = .25, DASH = .35, BRACE = .5
 
-export const open = (p, id) => p.event?.id === id && !p.event.done && !p.event.lost
+export const activeEvent = ({ event }) => event && !event.done && !event.lost ? event.id : undefined
+export const open = (p, id) => activeEvent(p) === id
 // Sul palco, in volo o sulle mani: qui il concerto aspetta.
 export const aloft = p => ['stage', 'dive', 'surf'].includes(p.mode)
 export const micLive = p => open(p, 'chorus')
-const helping = p => ['surfer', 'fallen'].includes(p.surprise?.kind)
 // Il palco si apre accendendo tutta la sala. Alcuni eventi lo aprono da soli, gli altri lo bloccano finché durano.
 // Resta bloccato anche mentre c'è qualcuno da aiutare: una cosa alla volta.
 export function stageFree(p) {
-  const { event } = p
-  if (event && !event.done && !event.lost) return ['chorus', 'dive', 'surf'].includes(event.id)
-  return p.gate && !helping(p)
+  const id = activeEvent(p)
+  return id ? ['chorus', 'dive', 'surf'].includes(id) : p.gate && !helpable(p.surprise)
 }
-const pogoOnly = p => open(p, 'pogo') || open(p, 'finale')
 const shoulder = ({ surprise: s, x, y }) => s?.kind === 'mosher' && Math.abs(s.x - x) < .5 && Math.abs(s.y - y) < .13
 
 export function action(p) {
   if (p.mode === 'stage') return micLive(p) && p.x >= micEdge ? 'Mic Grab' : 'Tuffati'
   if (p.ring) return p.ring.phase !== 'bump' || p.ring.down ? '' : p.mode === 'rowing' ? 'Salta' : 'Spallata'
   if (p.mode !== 'pit') return ''
-  if (open(p, 'wall')) return 'Carica'
-  if (open(p, 'lighters')) return p.event.lit ? '' : 'Accendi'
+  const id = activeEvent(p)
+  if (id === 'wall') return 'Carica'
+  if (id === 'lighters') return p.event.lit ? '' : 'Accendi'
   if (under(p, 'fallen')) return 'Rialza'
   if (under(p, 'surfer')) return 'Rilancia'
-  if (pogoOnly(p) || (!p.gate && !stageFree(p))) return 'Poga'
-  if (stageFree(p) && p.y < .08 && stageX(p.x) === p.x) return 'Sali'
+  const access = stageFree(p)
+  if (id === 'pogo' || id === 'finale' || (!p.gate && !access)) return 'Poga'
+  if (access && p.y < .08 && stageX(p.x) === p.x) return 'Sali'
   return shoulder(p) ? 'Spallata' : ''
 }
 
@@ -55,22 +55,16 @@ function surf(p, { time, dt = 0, x = 0 }) {
 }
 
 function walk(p, { x = 0, y = 0, dt = 0, aspect = 1 }) {
-  if (p.hold !== undefined) return { ...p } // chi si prepara a caricare resta piantato a terra
+  if (p.hold !== undefined) return p // chi si prepara a caricare resta piantato a terra
   const side = p.x + x * dt * .62 * aspect
   if (p.mode === 'stage') return { ...p, x: stageX(side), y: 0 }
   return { ...p, x: limit(side), y: limit(p.y + y * dt * .62) }
 }
 
-// Un solo pogo valido per battito: la raffica produce soprattutto errori.
-function pogo(p, time, { index, grade }) {
+// Un solo tocco valido per battito. Chi rialza un fan resta a terra.
+function tapOnBeat(p, time, { index, grade }, name) {
   if (!grade || index === p.beat) return { ...p, move: { name: 'miss' } }
-  return { ...p, beat: index, jump: time, move: { name: 'pogo', grade } }
-}
-
-// Rialzare un fan segue la stessa regola del pogo: un tocco valido per battito.
-function help(p, time, beat) {
-  const next = pogo(p, time, beat)
-  return next.move.name === 'miss' ? next : { ...next, jump: p.jump, move: { ...next.move, name: 'help' } }
+  return { ...p, beat: index, jump: name === 'pogo' ? time : p.jump, move: { name, grade } }
 }
 
 // Wall of death: si tiene premuto e si rilascia sul via.
@@ -91,8 +85,8 @@ function dash(p, time) {
 
 function perform(p, label, { time, beat }) {
   switch (label) {
-    case 'Rialza': return help(p, time, beat)
-    case 'Rilancia': case 'Poga': case 'Spallata': return pogo(p, time, beat)
+    case 'Rialza': return tapOnBeat(p, time, beat, 'help')
+    case 'Rilancia': case 'Poga': case 'Spallata': return tapOnBeat(p, time, beat, 'pogo')
     case 'Accendi': return { ...p, event: { ...p.event, lit: true } }
     case 'Sali': return { ...p, mode: 'stage', last: time, stageUntil: time + 3, move: { name: 'stage' } }
     case 'Mic Grab': return { ...p, last: time, micAt: time, move: { name: 'mic' } }
