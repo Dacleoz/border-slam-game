@@ -57,8 +57,7 @@ h1 img { display: block; width: 100%; pointer-events: none; }
 }
 #start { width: min(75%, 355px); font-size: clamp(23px, 3.4dvh, 32px); }
 #start svg { width: .83em; stroke: none; }
-#help, .back, #again { display: flex; align-items: center; justify-content: center; gap: .44em; letter-spacing: .06em; margin: 1.35em auto 0; min-height: 44px; font-size: clamp(17px, 1.45cqw, 26px); text-shadow: 1px 2px 3px black; }
-#help { margin-top: 18px; font-size: 19px; transform: rotate(-2.5deg); text-shadow: 0 2px 3px #000, 0 0 8px #000, 0 0 16px #000; }
+#skip, .back, #again { display: flex; align-items: center; justify-content: center; gap: .44em; letter-spacing: .06em; margin: 1.35em auto 0; min-height: 44px; font-size: clamp(17px, 1.45cqw, 26px); text-shadow: 1px 2px 3px black; }
 .track { left: 50%; transform: translateX(-50%); white-space: nowrap; bottom: var(--foot); font-size: clamp(15px, 4cqw, 20px); color: #e6d5bd; text-shadow: 1px 1px 4px black; letter-spacing: .04em; text-transform: uppercase; }
 .track span { color: var(--paper); }
 .track i { width: 5px; height: 5px; border-radius: 50%; background: var(--red); }
@@ -75,17 +74,14 @@ dialog {
 dialog::backdrop { background: #090605d9; }
 h2 { font: 400 2em/1.1 var(--display); text-transform: uppercase; transform: skew(-6deg); margin: 0 0 .45em; }
 dialog .primary { margin: 24px auto 12px; width: 100%; font-size: clamp(18px, 5cqw, 25px); padding-inline: .4em; }
-dialog .back { font-size: 16px; margin-top: 12px; }
-.close { position: absolute; z-index: 1; right: 12px; top: 12px; font-size: 30px; border: 0; width: 44px; box-shadow: none; background: transparent; }
-#guide { text-align: left; }
-#guide h2 { font-size: clamp(26px, 7cqw, 34px); }
-dl { display: grid; grid-template-columns: auto 1fr; gap: 18px 14px; margin: 23px 0; }
-dt { color: var(--lime); font: 30px/1 var(--display); transform: skew(-7deg); }
-dd, small { color: #d3bda7; }
-strong, .special { display: block; color: var(--paper); text-transform: uppercase; letter-spacing: .04em; }
-#guide p + p { margin-top: 12px; }
-#guide .special { color: var(--lime); margin-block: 14px 4px; }
-#guide .special + p { margin-top: 0; }
+dialog .back, #skip { font-size: 16px; margin-top: 12px; }
+small { color: #d3bda7; }
+/* Una slide alla volta: si scorre con il dito o con il pulsante. */
+#slides { --photo: min(46dvh, 91dvh - 325px); display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+#slides section { position: relative; flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+#slides img { display: block; width: 100%; height: var(--photo); object-fit: cover; margin-bottom: 18px; }
+#slides .stick { position: absolute; left: 26px; top: calc(var(--photo) - 100px); background: #100b0dcc; }
+#slides p { font-size: clamp(17px, 5cqw, 20px); min-height: 2.4em; }
 #rank { font: 24px/1.25 var(--display); color: var(--lime); text-transform: uppercase; transform: skew(-6deg); }
 #end { padding-block: clamp(12px, 2.4dvh, 26px); }
 #end img { width: clamp(30px, 6dvh, 56px); }
@@ -105,7 +101,6 @@ strong, .special { display: block; color: var(--paper); text-transform: uppercas
   #end h2 { font-size: 26px; }
   #end button { display: inline-flex; margin: 4px 6px 0; font-size: 15px; }
 }
-.inline { display: inline; color: var(--lime); }
 #sync { display: grid; grid-template-columns: 1fr auto 5em auto; align-items: center; gap: 8px; margin-top: 22px; text-align: left; text-transform: uppercase; }
 #sync .square { width: 44px; transform: none; box-shadow: none; font-size: 26px; }
 #sync output { text-align: center; }
@@ -169,32 +164,33 @@ body:has(#game:not([hidden])) #tools { top: calc(var(--hud) / 2 + env(safe-area-
 #shout.lost b { color: #ff5838; }
 #shout span:not(:empty) { display: inline-block; margin-top: .3em; padding: .3em .7em; font-size: clamp(16px, 4.6cqw, 26px); background: var(--ink); }
 #stick, #action { position: absolute; touch-action: none; bottom: calc(var(--foot) + 12px); }
-#stick { left: calc(var(--pad) + 8px); width: clamp(62px, 18cqw, 96px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff1d298; background: #100b0d66; display: grid; place-items: center; }
+#stick { left: calc(var(--pad) + 8px); }
+.stick { width: clamp(62px, 18cqw, 96px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff1d298; background: #100b0d66; display: grid; place-items: center; }
 /* Il joystick è piccolo, ma risponde anche al tocco appena fuori dal bordo. */
 #stick b { position: absolute; inset: -26px; border-radius: 50%; }
 /* Gesto richiesto nel Circle pit: anello che gira o freccia sul lato giusto. */
-#stick:is([data-cue='cw'], [data-cue='ccw'])::before {
+.stick:is([data-cue='cw'], [data-cue='ccw'])::before {
   content: ''; position: absolute; inset: -13px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(transparent 0 25%, var(--lime) 50%, transparent 50% 75%, var(--lime));
   mask: radial-gradient(closest-side, transparent calc(100% - 10px), #000 calc(100% - 9px)); animation: spin 1.4s linear infinite;
 }
-#stick[data-cue='ccw']::before { animation-name: unspin; }
+.stick[data-cue='ccw']::before { animation-name: unspin; }
 @keyframes spin { to { rotate: 360deg; } }
 @keyframes unspin { from { scale: -1 1; rotate: 0deg; } to { scale: -1 1; rotate: -360deg; } }
-#stick:is([data-cue='up'], [data-cue='right'], [data-cue='down'], [data-cue='left'])::after {
+.stick:is([data-cue='up'], [data-cue='right'], [data-cue='down'], [data-cue='left'])::after {
   content: ''; position: absolute; inset: -20px; pointer-events: none; background: var(--lime);
   clip-path: polygon(50% 0, 68% 17%, 32% 17%);
 }
-#stick[data-cue='row']::after {
+.stick[data-cue='row']::after {
   content: ''; position: absolute; inset: -24px; pointer-events: none; background: var(--lime);
   clip-path: polygon(50% 0, 66% 14%, 50% 14%, 50% 86%, 66% 86%, 50% 100%, 34% 86%, 50% 86%, 50% 14%, 34% 14%);
   animation: row .7s ease-in-out infinite alternate;
 }
 @keyframes row { from { translate: 0 -5px; } to { translate: 0 5px; } }
-#stick[data-cue='right']::after { rotate: 90deg; }
-#stick[data-cue='down']::after { rotate: 180deg; }
-#stick[data-cue='left']::after { rotate: 270deg; }
-#stick i { border-radius: 50%; width: 48%; height: 48%; background: var(--paper); box-shadow: 0 4px #b18564; pointer-events: none; }
+.stick[data-cue='right']::after { rotate: 90deg; }
+.stick[data-cue='down']::after { rotate: 180deg; }
+.stick[data-cue='left']::after { rotate: 270deg; }
+.stick i { border-radius: 50%; width: 48%; height: 48%; background: var(--paper); box-shadow: 0 4px #b18564; pointer-events: none; }
 #action { right: var(--pad); width: clamp(116px,36cqw,185px); min-height: 76px; font-size: clamp(26px,7.5cqw,36px); padding: .5em .25em; }
 @media (max-width: 425px) {
   #clock { min-width: 0; }

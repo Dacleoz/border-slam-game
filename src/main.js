@@ -328,13 +328,13 @@ function prepare(resume) {
 const sideways = matchMedia('(orientation: landscape) and (max-height: 520px)')
 const engine = import('./show.js')
 let loading
+const load = () => loading ??= engine.then(m => m.concert($('#venue'), tick))
 async function play(resume = false) {
   const request = ++pending
   feel.unlock()
   prepare(resume)
   try {
-    loading ??= engine.then(m => m.concert($('#venue'), tick))
-    const [stage] = await Promise.all([loading, song.play()])
+    const [stage] = await Promise.all([load(), song.play()])
     if (pending !== request) return
     scene = stage
     scene.scene.resume()
@@ -351,6 +351,17 @@ async function play(resume = false) {
   }
 }
 
+// Mentre si guardano le slide si preparano scena e musica. Un errore di caricamento lo mostra play().
+const slides = $('#slides')
+const lastSlide = () => slides.scrollLeft + slides.clientWidth*1.5 > slides.scrollWidth
+function enter() {
+  prepare()
+  song.preload = 'auto'
+  load().catch(() => {})
+  open('#guide')
+  slides.scrollLeft = 0
+}
+
 song.onended = finish
 $('#sound').onclick = () => {
   song.muted = feel.silent = !song.muted
@@ -365,14 +376,15 @@ document.onfullscreenchange = () => {
   $('#fullscreen').ariaLabel = document.fullscreenElement ? 'Esci da schermo intero' : 'Schermo intero'
 }
 $('#fullscreen').hidden = !document.fullscreenEnabled
-$('#help').onclick = () => open('#guide')
-$('.close').onclick = () => open()
+slides.onscroll = () => message('#go', lastSlide() ? 'Inizia' : 'Avanti')
+$('#go').onclick = () => lastSlide() ? play() : slides.scrollBy({ left: slides.clientWidth, behavior: 'smooth' })
 $('#pause').onclick = pause
 $('#resume').onclick = () => play(true)
-$('#start').onclick = $('#again').onclick = () => play()
+$('#start').onclick = enter
+$('#skip').onclick = $('#again').onclick = () => play()
 $('#retry').onclick = () => location.reload()
 document.querySelectorAll('.back').forEach(b => b.onclick = home)
-for (const modal of document.querySelectorAll('dialog:not(#guide)')) {
+for (const modal of document.querySelectorAll('dialog')) {
   modal.oncancel = e => { e.preventDefault(); modal.id === 'break' ? play(true) : home() }
 }
 document.onvisibilitychange = () => { if (document.hidden) pause() }

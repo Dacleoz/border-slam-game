@@ -99,3 +99,8 @@ Questa sezione sostituisce nastro, frasi ritmiche, combo, stanchezza dei tuffi e
 3. Ho riusato la regola di apertura del palco nei suggerimenti e la regola del tocco a tempo per pogo e soccorso. Mosse, eventi e imprese usano lo stesso moltiplicatore del turno. Sono passati i 50 test di pit, sfide e imprevisti. In tutte le 24 partite lo stato finale coincide con quello ottenuto prima del refactoring.
 4. Le posizioni di corridori e rematori sono in `src/formations.js`. La scena calcola il battito del gruppo una volta per fotogramma e riusa l’angolo del cerchio per pista e corridori. Nel browser ho avviato una partita con il seme 1 e verificato sul canvas la pista del Circle pit, la barca e la freccia della Remata. La console non ha segnalato errori durante la prova.
 5. Dopo il refactoring sono passati gli stessi 112 test e la build di produzione. Vite segnala ancora la dimensione del modulo che include Phaser. Con gli strumenti di qualità già scelti per il progetto, jscpd ha rilevato zero cloni alla soglia di cinque righe e 45 token. ESLint ha misurato la complessità ciclomatica, con alcune funzioni ancora sopra 9. Il punteggio CRAP non è stato misurato. Stryker su `gesture.js` con i 15 test dei due eventi ha rilevato 132 mutazioni su 184. La suite di test è rimasta quella esistente.
+
+## Slide all'ingresso
+
+1. Sei slide saltabili sostituiscono la schermata "Come si gioca". Compaiono da "Entra nel pit", non da "Rigioca". Intanto si preparano scena e musica.
+2. Le foto in `public/guide/` sono schermate del gioco: vanno rifatte se cambia la grafica. Il joystick animato è lo stesso della partita (`.stick` in `style.css`).
