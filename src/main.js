@@ -1,4 +1,4 @@
-import { start, action, activeEvent, micLive, stageFree, SIDE } from './pit.js'
+import { start, action, activeEvent, micLive, stageFree, SIDE, LATE } from './pit.js'
 import { play as roundStep } from './challenges.js'
 import { gig, INTRO } from './director.js'
 import { pulse } from './beat.js'
@@ -111,19 +111,19 @@ function warning(risk) {
 }
 
 // A che punto sei. Accanto a un suggerimento restano solo i numeri: tutto sta su una riga.
-function callText(p, time, short) {
+function callText(p, time, short, count) {
   const { event } = p
   if (!event && p.gate) return short ? '' : 'Palco aperto!'
   if (!event) return (short ? '' : 'Accendi la sala ') + litCount(p.zones) + '/' + p.zones.length
   if (event.done || event.lost) return (event.done ? '✓' : '✗') + (short ? '' : ' ' + event.title)
   const secs = Math.max(0, Math.ceil((event.go ?? event.to) - time)) + 's'
-  if (event.id === 'wall') return (short ? '' : 'VIA fra ') + secs
+  if (event.id === 'wall') return count || time > event.go ? '' : (short ? '' : 'VIA fra ') + secs
   const progress = event.goal > 1 ? Math.floor(event.value) + (event.unit === '%' ? '%' : '/' + event.goal + (event.unit ?? '')) : ''
   return [short ? '' : event.task, progress && progress + ' ·', secs].filter(Boolean).join(' ')
 }
 
-function wallTip(p) {
-  if (p.hold !== undefined) return 'Rilascia sul VIA!'
+function wallTip(p, count) {
+  if (p.hold !== undefined) return count === GO ? 'Rilascia!' : 'Tieni premuto fino al VIA!'
   return Math.abs(p.x - .5) > SIDE ? 'Tieni premuto Carica' : 'Corri a un lato!'
 }
 
@@ -171,12 +171,12 @@ function stickCue({ ring, event }) {
   return ring.way > 0 ? 'cw' : 'ccw'
 }
 
-function tip(p, time, label) {
+function tip(p, time, label, count) {
   if (p.mode === 'circle') return circleTip(p)
   if (p.mode === 'rowing') return rowingTip(p)
   const event = activeEvent(p)
   if (time < INTRO && p.mode === 'pit' && !p.gate) return lesson(p)
-  if (event === 'wall' && p.mode === 'pit') return wallTip(p)
+  if (event === 'wall' && p.mode === 'pit') return wallTip(p, count)
   if (event === 'lighters' && p.event.lit) return 'Resta fermo…'
   if (p.mode === 'surf' || p.mode === 'dive') return 'Segui le mani verdi!'
   if (p.mode === 'stage' && micLive(p) && label !== 'Mic Grab') return 'Microfono →'
@@ -185,15 +185,25 @@ function tip(p, time, label) {
   return surpriseTip(p) || (climb ? stageTip(p) : '')
 }
 
-// Conto alla rovescia del muro, un numero per battito.
+// Conto alla rovescia del muro, un numero per battito. Il VIA resta finché si può rilasciare.
+const GO = 'VIA!'
 function countdown(event, time, period) {
   if (event?.id !== 'wall' || event.done || event.lost) return
   const left = (event.go - time) / period
-  if (left <= 3 && left > -.5) return left > 0 ? String(Math.ceil(left)) : 'VIA!'
+  if (left <= 3 && time <= event.go + LATE) return left > 0 ? String(Math.ceil(left)) : GO
 }
 
-function news(p, time, period) {
-  const { event, outcome } = p, mood = level(p.hype), count = countdown(event, time, period)
+function showCount(count = '') {
+  const node = $('#count')
+  if (node.textContent === count) return
+  node.textContent = count
+  node.className = count === GO ? 'go' : ''
+  node.getAnimations().forEach(a => a.cancel())
+  if (count) node.animate([{ opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1 }], { duration: 130, easing: 'ease-out' })
+}
+
+function news(p, time) {
+  const { event, outcome } = p, mood = level(p.hype)
   if (event && event.from !== seen.event) {
     seen.event = event.from
     shout(event.title, event.task)
@@ -213,19 +223,17 @@ function news(p, time, period) {
   seen.gate = p.gate
   if (p.ring && seen.way && p.ring.way !== seen.way) shout('Cambio!', 'Gira al contrario')
   seen.way = p.ring?.way
-  if (count && count !== seen.count) shout(count, '', count === 'VIA!' ? 'won' : '')
-  seen.count = count
 }
 
 function hud(time, duration, period) {
-  const label = action(pit), mood = level(pit.hype)
-  const text = pit.hold === undefined ? label : 'Tieni…'
+  const label = action(pit), mood = level(pit.hype), count = countdown(pit.event, time, period)
+  const text = pit.hold === undefined ? label : count === GO ? 'Rilascia!' : 'Tieni…'
   if (button.textContent !== text) button.textContent = text
   if (button.hidden === !!label) button.hidden = !label
-  const danger = warning(pit.risk), hint = danger || tip(pit, time, label)
+  const danger = warning(pit.risk), hint = danger || tip(pit, time, label, count)
   message('#tip', hint)
   $('#tip').className = danger ? 'danger' : ''
-  message('#call', callText(pit, time, !!hint))
+  message('#call', callText(pit, time, !!hint, count))
   const cue = stickCue(pit)
   if ((stick.dataset.cue ?? '') !== cue) stick.dataset.cue = cue
   const here = zoneOf(pit.x, pit.y)
@@ -243,7 +251,8 @@ function hud(time, duration, period) {
   message('time', Math.floor(rest/60)+':'+String(rest%60).padStart(2,'0'))
   message('#score', String(pit.score))
   $('#elapsed').style.transform = 'scaleX(' + Math.min(1, time/duration) + ')'
-  news(pit, time, period)
+  showCount(count)
+  news(pit, time)
 }
 
 function tick(dt, aspect) {
@@ -315,6 +324,7 @@ function prepare(resume) {
     clock = 0
     moved = false
     seen = { mood: 0, moods: [] }
+    showCount()
     song.currentTime = 0
   }
   open('#loading')

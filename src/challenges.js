@@ -1,5 +1,5 @@
-import { step, activeEvent, open, aloft } from './pit.js'
-import { judge, nextBeat, GOOD } from './beat.js'
+import { step, activeEvent, open, aloft, LATE } from './pit.js'
+import { judge, nextBeat } from './beat.js'
 import { circle } from './circle.js'
 import { rowing } from './rowing.js'
 import { kinds, INTRO } from './director.js'
@@ -138,7 +138,7 @@ function zoneChange(mode, move, deed, time) {
 }
 
 function wallImpact(next, time) {
-  if (open(next, 'wall') && next.mode !== 'charge' && time > next.event.go + GOOD) {
+  if (open(next, 'wall') && next.mode !== 'charge' && time > next.event.go + LATE) {
     next.event = { ...next.event, lost: true }
     if (next.mode === 'pit') impact(next, time, { kind: 'wall', cost: 50, dir: next.x < .5 ? -1 : 1 })
   }

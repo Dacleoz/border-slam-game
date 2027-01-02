@@ -404,7 +404,7 @@ export function concert(parent, tick) {
 
         // Wall of death: 1 folla aperta ai lati, -1 folla richiusa al centro dopo il via.
         const fade = (e,t) => unit(Math.min(t-e.from,(e.to-t)*2))
-        const split = (e,t) => e?.id!=='wall' ? 0 : fade(e,t)*(1-2*unit((t-e.go)/.4)**2)
+        const split = (e,t) => e?.id!=='wall' ? 0 : fade(e,t)*(1-2*unit((t-e.go)/.6)**2)
 
         // Posizione nel pit durante gli eventi: cerchio, nave o due muri che si scontrano.
         function runner(e,t,{slot,x},group) {
@@ -627,8 +627,7 @@ export function concert(parent, tick) {
         function rhythm(p,{x,y},beat) {
           tempo.clear()
           if (p.ring) return
-          const label=action(p)
-          if (!['Poga','Rialza','Rilancia','Spallata'].includes(label) && !(label==='Carica' && p.hold!==undefined)) return
+          if (!['Poga','Rialza','Rilancia','Spallata'].includes(action(p))) return
           const past=beat.at-Math.floor(beat.at), near=1-past, foot=y+size*.55, k=1+near*1.5
           const hit=unit(1-past/.2), thick=4+4*past
           const band=(q,line,color,alpha) => tempo.lineStyle(line,color,alpha).strokeEllipse(x,foot,size*1.1*q,size*.34*q)

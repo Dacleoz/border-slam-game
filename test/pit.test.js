@@ -109,7 +109,7 @@ const hold = (p, from, to) => step(press(p, from), { time: to, held: false })
 
 test('Wall of death: si carica dal lato rilasciando sul via', () => {
   assert.equal(action(wall), 'Carica')
-  for (const [t, grade] of [[9.95, 2], [10.06, 2], [9.88, 1], [10.12, 1]]) {
+  for (const [t, grade] of [[9.95, 2], [10.06, 2], [9.88, 1], [10.12, 1], [10.2, 1], [10.35, 1]]) {
     const p = hold(wall, 9, t)
     assert.equal(p.mode, 'charge')
     assert.equal(p.charge.grade, grade)
@@ -122,7 +122,7 @@ test('Wall of death: si carica dal lato rilasciando sul via', () => {
 })
 
 test('Un rilascio sbagliato non carica, ma si può premere di nuovo', () => {
-  for (const p of [hold(wall, 9, 9.8), hold(wall, 9, 10.2), hold(wall, 9.7, 10), hold({ ...wall, x: .4 }, 9, 10)]) {
+  for (const p of [hold(wall, 9, 9.8), hold(wall, 9, 10.4), hold(wall, 9.7, 10), hold({ ...wall, x: .4 }, 9, 10)]) {
     assert.equal(p.mode, 'pit')
     assert.equal(p.hold, undefined)
   }

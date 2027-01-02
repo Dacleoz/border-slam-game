@@ -102,5 +102,14 @@ Questa sezione sostituisce nastro, frasi ritmiche, combo, stanchezza dei tuffi e
 
 ## Slide all'ingresso
 
-1. Sei slide saltabili sostituiscono la schermata "Come si gioca". Compaiono da "Entra nel pit", non da "Rigioca". Intanto si preparano scena e musica.
+1. Sette slide saltabili sostituiscono la schermata "Come si gioca". Compaiono da "Entra nel pit", non da "Rigioca". Intanto si preparano scena e musica.
 2. Le foto in `public/guide/` sono schermate del gioco: vanno rifatte se cambia la grafica. Il joystick animato è lo stesso della partita (`.stick` in `style.css`).
+3. "Salva i fan" spiega Rialza (fan a terra, due tocchi a tempo) e Rilancia (fan in volo, un tocco). Nel gioco non capitano mai insieme: la foto unisce due schermate, semi 2 e 1.
+
+## Wall of death più chiaro
+
+1. **Niente ritmo.** Durante la carica non c'è più l'anello del battito: faceva credere di dover toccare a tempo. Resta in pogo, soccorso, surfer e spallata.
+2. **Conto.** 3, 2, 1 e VIA! hanno un elemento loro (`#count`), più di tre volte più grande degli annunci, e restano fermi fino al numero dopo. Intanto i secondi in alto spariscono: un solo conto alla volta. Al VIA suggerimento e pulsante dicono "Rilascia!".
+3. **Rilascio.** Vale da 130 ms prima a 350 ms dopo il VIA (`LATE` in `pit.js`), così riesce anche chi aspetta di leggere la scritta. Perfetto resta entro 70 ms. La folla si chiude in 0,6 secondi invece di 0,4.
+4. **Slide.** Testo e foto rifatti: la vecchia mostrava l'anello.
+5. **Prova.** Nel browser a 390 × 844 e 320 × 568, con un orologio simulato: rilascio a 0,3 secondi dal VIA, rilascio in anticipo, mai rilasciato, mai premuto, pausa durante il conto e Rigioca. Resta da provare un telefono vero.

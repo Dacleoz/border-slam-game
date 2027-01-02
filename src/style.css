@@ -163,6 +163,12 @@ body:has(#game:not([hidden])) #tools { top: calc(var(--hud) / 2 + env(safe-area-
 #shout b { display: block; font-weight: 400; color: var(--lime); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
 #shout.lost b { color: #ff5838; }
 #shout span:not(:empty) { display: inline-block; margin-top: .3em; padding: .3em .7em; font-size: clamp(16px, 4.6cqw, 26px); background: var(--ink); }
+/* Conto del Wall of death: un numero enorme che resta fermo fino al successivo. */
+#count {
+  position: absolute; left: 0; right: 0; top: 46%; translate: 0 -50%; pointer-events: none; text-align: center;
+  font: 45cqw/1 var(--display); color: var(--paper); -webkit-text-stroke: 16px var(--ink); paint-order: stroke fill;
+}
+#count.go { font-size: 30cqw; color: var(--lime); }
 #stick, #action { position: absolute; touch-action: none; bottom: calc(var(--foot) + 12px); }
 #stick { left: calc(var(--pad) + 8px); }
 .stick { width: clamp(62px, 18cqw, 96px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff1d298; background: #100b0d66; display: grid; place-items: center; }

@@ -16,6 +16,7 @@ const stageX = x => limit(x, .17, .83)
 export const micEdge = .6
 const PAUSE = .38 // evita che un doppio tocco faccia salire e tuffare insieme
 export const SIDE = .25, DASH = .35, BRACE = .5
+export const LATE = .35 // chi rilascia quando legge VIA! è ancora in tempo
 
 export const activeEvent = ({ event }) => event && !event.done && !event.lost ? event.id : undefined
 export const open = (p, id) => activeEvent(p) === id
@@ -71,7 +72,7 @@ function tapOnBeat(p, time, { index, grade }, name) {
 function brace(p, { time, act, held }) {
   if (p.hold === undefined) return act ? { ...p, hold: time } : p
   if (held) return p
-  const grade = gradeOf(time - p.event.go)
+  const gap = time - p.event.go, grade = gradeOf(gap) || Number(gap > 0 && gap <= LATE)
   const ready = p.hold <= p.event.go - BRACE && Math.abs(p.x - .5) > SIDE
   const free = { ...p, hold: undefined }
   return grade && ready ? { ...free, mode: 'charge', charge: { from: p.x, start: time, grade } } : free
