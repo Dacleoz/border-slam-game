@@ -128,13 +128,13 @@ test('Wall of death riuscito: rilascio sul via, impatto e premio', () => {
 
 test('Wall of death mancato: si viene travolti una sola volta', () => {
   const p = { ...ready(), score: 80, hype: 50 }
-  assert.equal(tick(p, 30.13, {}, wall).mode, 'pit')
-  const hit = tick(p, 30.2, {}, wall)
+  assert.equal(tick(p, 30.35, {}, wall).mode, 'pit')
+  const hit = tick(p, 30.4, {}, wall)
   assert.equal(hit.mode, 'recover')
   assert.equal(hit.reaction.kind, 'wall')
   assert.equal(hit.score, 30)
   assert.equal(Math.round(hit.hype), 36)
-  const later = tick(tick(hit, 31.3, {}, wall), 31.7, {}, wall)
+  const later = tick(tick(hit, 31.5, {}, wall), 31.7, {}, wall)
   assert.equal(later.mode, 'pit')
   assert.deepEqual(later.stats.lost, ['wall'])
 })
